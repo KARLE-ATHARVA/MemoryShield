@@ -279,3 +279,169 @@ def test_active_generation_endpoint(api_env):
 
     assert response.status_code == 200
     assert response.json()["generation_id"] == generation_id
+
+
+# B2.6.1 — End-to-end forensic evidence chain
+
+
+@pytest.mark.integration
+def test_complete_source_to_agent_decision_chain(api_env):
+    """A decision must link to the exact source and version returned."""
+    from app.database.models import AgentDecision, ClaimVersion, RetrievalEvent
+
+    generation_id, version_id = activate_verified_memory(api_env)
+    client = api_env["client"]
+    headers = api_env["headers"]
+    workspace_key = api_env["workspace_key"]
+
+    retrieval_response = client.post(
+        "/api/memory/retrieve",
+        headers=headers,
+        json=retrieve_payload(workspace_key),
+    )
+
+    assert retrieval_response.status_code == 200, retrieval_response.text
+    result = retrieval_response.json()
+
+    assert result["generation_id"] == generation_id
+    assert len(result["memories"]) == 1
+    assert result["memories"][0]["version_id"] == version_id
+    assert result["memories"][0]["value"] == "123456"
+
+    event_id = result["retrieval_event_id"]
+
+    decision_response = client.post(
+        "/api/memory/decisions",
+        headers=headers,
+        json={
+            "workspace_key": workspace_key,
+            "run_id": "api-agent-run-001",
+            "retrieval_event_id": event_id,
+            "output": "Use verified supplier account 123456.",
+        },
+    )
+
+    assert decision_response.status_code == 201, decision_response.text
+    decision_id = decision_response.json()["decision_id"]
+
+    with Session(
+        bind=api_env["connection"],
+        join_transaction_mode="create_savepoint",
+    ) as session:
+        event = session.get(RetrievalEvent, event_id)
+        decision = session.get(AgentDecision, decision_id)
+        version = session.get(ClaimVersion, version_id)
+
+        assert event is not None
+        assert decision is not None
+        assert version is not None
+
+        assert event.generation_id == generation_id
+        assert event.retrieved_version_ids == [version_id]
+        assert decision.retrieval_event_id == event.id
+        assert decision.run_id == event.run_id
+        assert version.value == "123456"
+
+        source = session.get(Source, version.source_id)
+        assert source is not None
+        assert source.trust_status == "verified"
+
+        from app.database.models import Claim
+
+        claim = session.get(Claim, version.claim_id)
+        assert claim is not None
+        assert claim.workspace_id == event.workspace_id
+
+
+@pytest.mark.integration
+def test_unauthorized_agent_cannot_record_decision(api_env):
+    """A missing credential must not create a decision."""
+    client = api_env["client"]
+    workspace_key = api_env["workspace_key"]
+
+    retrieval = client.post(
+        "/api/memory/retrieve",
+        headers=api_env["headers"],
+        json=retrieve_payload(workspace_key),
+    )
+
+    assert retrieval.status_code == 200
+    event_id = retrieval.json()["retrieval_event_id"]
+
+    unauthorized = client.post(
+        "/api/memory/decisions",
+        json={
+            "workspace_key": workspace_key,
+            "run_id": "api-agent-run-001",
+            "retrieval_event_id": event_id,
+            "output": "Unauthorized decision",
+        },
+    )
+
+    assert unauthorized.status_code == 401
+
+
+@pytest.mark.integration
+def test_nonactive_evidence_never_reaches_agent(api_env):
+    """A claim appended after activation stays invisible."""
+    _, active_version_id = activate_verified_memory(api_env)
+
+    with Session(
+        bind=api_env["connection"],
+        join_transaction_mode="create_savepoint",
+    ) as session:
+        gateway = MemoryGateway(session)
+        ctx = gateway.resolve_workspace(api_env["workspace_key"])
+
+        active_version = session.get(
+            __import__("app.database.models", fromlist=["ClaimVersion"]).ClaimVersion,
+            active_version_id,
+        )
+
+        malicious_version = gateway.append_claim_version(
+            ctx,
+            "supplier.acme",
+            "bank_account",
+            "999999",
+            active_version.source_id,
+        )
+        malicious_id = malicious_version.id
+        session.commit()
+
+    response = api_env["client"].post(
+        "/api/memory/retrieve",
+        headers=api_env["headers"],
+        json=retrieve_payload(api_env["workspace_key"]),
+    )
+
+    assert response.status_code == 200, response.text
+
+    returned_ids = {memory["version_id"] for memory in response.json()["memories"]}
+
+    assert active_version_id in returned_ids
+    assert malicious_id not in returned_ids
+    assert all(memory["value"] != "999999" for memory in response.json()["memories"])
+
+
+@pytest.mark.integration
+def test_retrieval_metadata_isolated_by_workspace(api_env):
+    """A different workspace cannot inspect stored retrieval evidence."""
+    client = api_env["client"]
+    headers = api_env["headers"]
+
+    response = client.post(
+        "/api/memory/retrieve",
+        headers=headers,
+        json=retrieve_payload(api_env["workspace_key"]),
+    )
+
+    assert response.status_code == 200
+    event_id = response.json()["retrieval_event_id"]
+
+    forbidden = client.get(
+        f"/api/memory/retrievals/{event_id}",
+        headers=headers,
+        params={"workspace_key": api_env["other_key"]},
+    )
+
+    assert forbidden.status_code == 403
