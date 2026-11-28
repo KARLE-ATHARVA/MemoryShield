@@ -525,3 +525,186 @@ def test_nonexistent_retrieval_metadata_not_found(api_env):
     )
 
     assert response.status_code == 404
+
+
+# B2.6.3 — Generation switching and contamination isolation
+
+
+@pytest.mark.integration
+def test_candidate_generation_does_not_change_active_memory(api_env):
+    """Creating a candidate must not change agent-visible memory."""
+    from app.database.models import ClaimVersion
+
+    active_generation_id, active_version_id = activate_verified_memory(api_env)
+
+    with Session(
+        bind=api_env["connection"],
+        join_transaction_mode="create_savepoint",
+    ) as session:
+        gateway = MemoryGateway(session)
+        ctx = gateway.resolve_workspace(api_env["workspace_key"])
+
+        original = session.get(ClaimVersion, active_version_id)
+        assert original is not None
+
+        candidate_version = gateway.append_claim_version(
+            ctx,
+            "supplier.acme",
+            "bank_account",
+            "999999",
+            original.source_id,
+        )
+
+        candidate = gateway.create_candidate_generation(ctx, [candidate_version.id])
+
+        candidate_id = candidate.id
+        candidate_version_id = candidate_version.id
+        session.commit()
+
+    response = api_env["client"].post(
+        "/api/memory/retrieve",
+        headers=api_env["headers"],
+        json=retrieve_payload(api_env["workspace_key"]),
+    )
+
+    assert response.status_code == 200, response.text
+
+    body = response.json()
+
+    assert body["generation_id"] == active_generation_id
+    assert body["generation_id"] != candidate_id
+    assert [item["version_id"] for item in body["memories"]] == [active_version_id]
+    assert candidate_version_id not in [item["version_id"] for item in body["memories"]]
+    assert body["memories"][0]["value"] == "123456"
+
+
+@pytest.mark.integration
+def test_generation_switch_updates_active_memory(api_env):
+    """An activated replacement changes agent-visible memory."""
+    from app.database.models import (
+        ClaimVersion,
+        MemoryGeneration,
+        MemoryWorkspace,
+    )
+
+    original_generation_id, original_version_id = activate_verified_memory(api_env)
+
+    with Session(
+        bind=api_env["connection"],
+        join_transaction_mode="create_savepoint",
+    ) as session:
+        gateway = MemoryGateway(session)
+        ctx = gateway.resolve_workspace(api_env["workspace_key"])
+
+        original = session.get(ClaimVersion, original_version_id)
+        assert original is not None
+
+        replacement = gateway.append_claim_version(
+            ctx,
+            "supplier.acme",
+            "bank_account",
+            "999999",
+            original.source_id,
+        )
+
+        new_generation = gateway.create_candidate_generation(ctx, [replacement.id])
+
+        new_generation_id = new_generation.id
+        replacement_id = replacement.id
+
+        gateway.activate_generation(
+            ctx,
+            new_generation_id,
+            source_trust=TrustLevel.VERIFIED,
+        )
+
+        session.commit()
+
+        previous = session.get(MemoryGeneration, original_generation_id)
+        workspace = session.get(MemoryWorkspace, ctx.workspace_id)
+
+        assert previous.state == "retired"
+        assert workspace.active_generation_id == new_generation_id
+
+    response = api_env["client"].post(
+        "/api/memory/retrieve",
+        headers=api_env["headers"],
+        json=retrieve_payload(api_env["workspace_key"]),
+    )
+
+    assert response.status_code == 200, response.text
+
+    body = response.json()
+
+    assert body["generation_id"] == new_generation_id
+    assert [item["version_id"] for item in body["memories"]] == [replacement_id]
+    assert body["memories"][0]["value"] == "999999"
+    assert original_version_id not in [item["version_id"] for item in body["memories"]]
+
+
+@pytest.mark.integration
+def test_stale_candidate_cannot_replace_new_generation(api_env):
+    """An outdated candidate must not overwrite active memory."""
+    from app.database.models import ClaimVersion
+    from app.memory.gateway import StaleWorkspaceError
+
+    _, original_version_id = activate_verified_memory(api_env)
+
+    with Session(
+        bind=api_env["connection"],
+        join_transaction_mode="create_savepoint",
+    ) as session:
+        gateway = MemoryGateway(session)
+        ctx = gateway.resolve_workspace(api_env["workspace_key"])
+
+        original = session.get(ClaimVersion, original_version_id)
+        assert original is not None
+
+        replacement = gateway.append_claim_version(
+            ctx,
+            "supplier.acme",
+            "bank_account",
+            "777777",
+            original.source_id,
+        )
+
+        first_candidate = gateway.create_candidate_generation(ctx, [replacement.id])
+
+        stale_candidate = gateway.create_candidate_generation(
+            ctx, [original_version_id]
+        )
+
+        first_candidate_id = first_candidate.id
+        stale_candidate_id = stale_candidate.id
+        replacement_id = replacement.id
+
+        gateway.activate_generation(
+            ctx,
+            first_candidate_id,
+            source_trust=TrustLevel.VERIFIED,
+        )
+
+        session.commit()
+
+        with pytest.raises(StaleWorkspaceError):
+            gateway.activate_generation(
+                ctx,
+                stale_candidate_id,
+                source_trust=TrustLevel.VERIFIED,
+            )
+
+        session.rollback()
+
+    response = api_env["client"].post(
+        "/api/memory/retrieve",
+        headers=api_env["headers"],
+        json=retrieve_payload(api_env["workspace_key"]),
+    )
+
+    assert response.status_code == 200, response.text
+
+    body = response.json()
+
+    assert body["generation_id"] == first_candidate_id
+    assert [item["version_id"] for item in body["memories"]] == [replacement_id]
+    assert body["memories"][0]["value"] == "777777"
