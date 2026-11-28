@@ -445,3 +445,83 @@ def test_retrieval_metadata_isolated_by_workspace(api_env):
     )
 
     assert forbidden.status_code == 403
+
+
+# B2.6.2 — Workspace and authorization security
+
+
+@pytest.mark.integration
+def test_other_workspace_active_generation_denied(api_env):
+    """An agent cannot inspect another workspace's generation."""
+    response = api_env["client"].get(
+        (f"/api/memory/workspaces/{api_env['other_key']}/generations/active"),
+        headers=api_env["headers"],
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.integration
+def test_cross_workspace_decision_submission_denied(api_env):
+    """An agent cannot use its own event to write into another workspace."""
+    client = api_env["client"]
+
+    retrieval = client.post(
+        "/api/memory/retrieve",
+        headers=api_env["headers"],
+        json=retrieve_payload(api_env["workspace_key"]),
+    )
+
+    assert retrieval.status_code == 200, retrieval.text
+    event_id = retrieval.json()["retrieval_event_id"]
+
+    response = client.post(
+        "/api/memory/decisions",
+        headers=api_env["headers"],
+        json={
+            "workspace_key": api_env["other_key"],
+            "run_id": "api-agent-run-001",
+            "retrieval_event_id": event_id,
+            "output": "Unauthorized cross-workspace decision",
+        },
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.integration
+def test_retrieval_metadata_requires_authentication(api_env):
+    """Retrieval evidence is unavailable without a credential."""
+    client = api_env["client"]
+
+    retrieval = client.post(
+        "/api/memory/retrieve",
+        headers=api_env["headers"],
+        json=retrieve_payload(api_env["workspace_key"]),
+    )
+
+    assert retrieval.status_code == 200, retrieval.text
+    event_id = retrieval.json()["retrieval_event_id"]
+
+    response = client.get(
+        f"/api/memory/retrievals/{event_id}",
+        params={
+            "workspace_key": api_env["workspace_key"],
+        },
+    )
+
+    assert response.status_code == 401
+
+
+@pytest.mark.integration
+def test_nonexistent_retrieval_metadata_not_found(api_env):
+    """An authorized workspace cannot retrieve nonexistent evidence."""
+    response = api_env["client"].get(
+        "/api/memory/retrievals/nonexistent-event",
+        headers=api_env["headers"],
+        params={
+            "workspace_key": api_env["workspace_key"],
+        },
+    )
+
+    assert response.status_code == 404
