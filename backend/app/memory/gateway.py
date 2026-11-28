@@ -48,6 +48,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database.models import (
+    AgentDecision,
     Claim,
     ClaimVersion,
     GenerationClaimVersion,
@@ -565,6 +566,67 @@ class MemoryGateway:
             run_id=run_id,
             memories=tuple(snapshots),
         )
+
+    def record_agent_decision(
+        self,
+        ctx: WorkspaceContext,
+        run_id: str,
+        retrieval_event_id: str,
+        output: str,
+    ) -> AgentDecision:
+        """Append an agent decision linked to a retrieval event.
+
+        The retrieval must belong to the same workspace and run.
+        A historical retrieval remains valid evidence even if its
+        generation has since been retired or quarantined.
+
+        The caller owns commit/rollback. Authentication belongs to
+        the trusted agent API layer, not this method.
+        """
+        if not isinstance(run_id, str) or not run_id.strip() or len(run_id) > 100:
+            raise ValueError("Invalid run ID.")
+
+        if not isinstance(retrieval_event_id, str) or not retrieval_event_id.strip():
+            raise ValueError("A retrieval event ID is required.")
+
+        if not isinstance(output, str) or not output.strip() or len(output) > 16384:
+            raise ValueError("Invalid agent decision output.")
+
+        ws = self._session.scalar(
+            select(MemoryWorkspace)
+            .where(MemoryWorkspace.id == ctx.workspace_id)
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        )
+
+        if ws is None or ws.workspace_key != ctx.workspace_key:
+            raise WorkspaceNotFoundError("Invalid workspace context.")
+
+        retrieval = self._session.scalar(
+            select(RetrievalEvent).where(
+                RetrievalEvent.id == retrieval_event_id,
+                RetrievalEvent.workspace_id == ws.id,
+            )
+        )
+
+        if retrieval is None:
+            raise CrossWorkspaceError(
+                "Retrieval event is unavailable in this workspace."
+            )
+
+        if retrieval.run_id != run_id:
+            raise ValueError("Decision run ID does not match the retrieval run.")
+
+        decision = AgentDecision(
+            run_id=run_id,
+            retrieval_event_id=retrieval.id,
+            output=output,
+        )
+
+        self._session.add(decision)
+        self._session.flush()
+
+        return decision
 
     # ------------------------------------------------------------------
     # Generation operations
