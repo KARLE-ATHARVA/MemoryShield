@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.memory import router as memory_router
 from app.core.config import get_settings
 from app.database.session import check_database
 
@@ -23,6 +24,9 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "Authorization"],
 )
+
+
+app.include_router(memory_router)
 
 
 @app.get("/")
