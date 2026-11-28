@@ -344,6 +344,124 @@ class MemoryGateway:
         self._session.flush()
         return version
 
+    def get_active_versions(
+        self,
+        ctx: WorkspaceContext,
+        subject_key: str | None = None,
+        field_key: str | None = None,
+        sandbox_mode: bool = False,
+    ) -> list[ClaimVersion]:
+        """Return trusted versions from the active generation only.
+
+        Does not include unactivated, quarantined, superseded,
+        unverified, or disputed evidence.
+
+        The caller owns the database transaction.
+        Retrieval provenance will be recorded in B2.4.
+        """
+        if subject_key is not None and (
+            not isinstance(subject_key, str) or not subject_key.strip()
+        ):
+            raise ValueError("Invalid subject filter.")
+
+        if field_key is not None and (
+            not isinstance(field_key, str) or not field_key.strip()
+        ):
+            raise ValueError("Invalid field filter.")
+
+        # Shared workspace lock coordinates with gateway activation
+        # and quarantine, which obtain exclusive workspace locks.
+        ws = self._session.scalar(
+            select(MemoryWorkspace)
+            .where(MemoryWorkspace.id == ctx.workspace_id)
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        )
+
+        if ws is None or ws.workspace_key != ctx.workspace_key:
+            raise WorkspaceNotFoundError("Invalid workspace context.")
+
+        if ws.active_generation_id is None:
+            return []
+
+        generation = self._session.scalar(
+            select(MemoryGeneration)
+            .where(
+                MemoryGeneration.id == ws.active_generation_id,
+                MemoryGeneration.workspace_id == ws.id,
+                MemoryGeneration.state == "active",
+            )
+            .execution_options(populate_existing=True)
+        )
+
+        if generation is None:
+            return []
+
+        stmt = (
+            select(ClaimVersion, Source)
+            .join(
+                GenerationClaimVersion,
+                GenerationClaimVersion.version_id == ClaimVersion.id,
+            )
+            .join(
+                Claim,
+                Claim.id == ClaimVersion.claim_id,
+            )
+            .join(
+                Source,
+                Source.id == ClaimVersion.source_id,
+            )
+            .where(
+                GenerationClaimVersion.generation_id == generation.id,
+                GenerationClaimVersion.workspace_id == ws.id,
+                GenerationClaimVersion.claim_id == Claim.id,
+                Claim.workspace_id == ws.id,
+                ClaimVersion.visibility_status == "eligible",
+            )
+            .order_by(
+                Claim.subject_key,
+                Claim.field_key,
+                ClaimVersion.version_number,
+            )
+            .execution_options(populate_existing=True)
+        )
+
+        if subject_key is not None:
+            stmt = stmt.where(Claim.subject_key == subject_key)
+
+        if field_key is not None:
+            stmt = stmt.where(Claim.field_key == field_key)
+
+        results = []
+
+        for version, source in self._session.execute(stmt):
+            # Legacy source ownership can be NULL.
+            # New workspace-owned sources must match.
+            if source.workspace_id not in (None, ws.id):
+                continue
+
+            if version.trust_status not in (
+                "verified",
+                "provisional",
+            ):
+                continue
+
+            if source.trust_status not in (
+                "verified",
+                "provisional",
+            ):
+                continue
+
+            if (
+                version.trust_status == "provisional"
+                or source.trust_status == "provisional"
+            ) and not sandbox_mode:
+                continue
+
+            results.append(version)
+
+        return results
+
     # ------------------------------------------------------------------
     # Generation operations
     # ------------------------------------------------------------------
