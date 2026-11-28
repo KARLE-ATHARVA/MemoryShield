@@ -1,0 +1,7 @@
+# MemoryShield AI synthetic supplier record
+# All supplier and bank details are fictional.
+
+supplier_id: supplier.acme
+supplier_name: Acme Supplies
+bank_account: 123456
+address: Warehouse A, Phoenix
