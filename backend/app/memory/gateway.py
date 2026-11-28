@@ -44,7 +44,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database.models import (
@@ -243,6 +243,106 @@ class MemoryGateway:
             stmt = stmt.where(Claim.field_key == field_key)
 
         return list(self._session.scalars(stmt).all())
+
+    def append_claim_version(
+        self,
+        ctx: WorkspaceContext,
+        subject_key: str,
+        field_key: str,
+        value: str,
+        source_id: str,
+    ) -> ClaimVersion:
+        """Append immutable evidence to a workspace-scoped claim.
+
+        The caller owns the transaction. This method does not commit,
+        activate a generation, or assign trusted status to evidence.
+        """
+        if (
+            not isinstance(subject_key, str)
+            or not subject_key.strip()
+            or len(subject_key) > 150
+        ):
+            raise ValueError("Invalid subject key.")
+
+        if (
+            not isinstance(field_key, str)
+            or not field_key.strip()
+            or len(field_key) > 100
+        ):
+            raise ValueError("Invalid field key.")
+
+        if not isinstance(value, str) or not value.strip() or len(value) > 16384:
+            raise ValueError("Invalid claim value.")
+
+        if not isinstance(source_id, str) or not source_id:
+            raise ValueError("A source ID is required.")
+
+        # Always acquire the workspace lock first. This also
+        # serializes concurrent creation of the same claim.
+        ws = self._session.scalar(
+            select(MemoryWorkspace)
+            .where(MemoryWorkspace.id == ctx.workspace_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+        if ws is None or ws.workspace_key != ctx.workspace_key:
+            raise WorkspaceNotFoundError("Invalid workspace context.")
+
+        # A source must belong to this workspace. Legacy global
+        # sources with NULL ownership are deliberately rejected.
+        source = self._session.scalar(
+            select(Source)
+            .where(Source.id == source_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+        if source is None or source.workspace_id != ws.id:
+            raise CrossWorkspaceError("Source is unavailable in this workspace.")
+
+        # The same (subject, field) pair identifies one claim
+        # inside a workspace.
+        claim = self.get_or_create_claim(
+            ctx,
+            subject_key,
+            field_key,
+        )
+
+        # Claim lock and workspace lock serialize version numbering.
+        claim = self._session.scalar(
+            select(Claim)
+            .where(
+                Claim.id == claim.id,
+                Claim.workspace_id == ws.id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        assert claim is not None
+
+        current_number = self._session.scalar(
+            select(func.max(ClaimVersion.version_number)).where(
+                ClaimVersion.claim_id == claim.id
+            )
+        )
+
+        next_number = (current_number or 0) + 1
+
+        version = ClaimVersion(
+            claim_id=claim.id,
+            version_number=next_number,
+            value=value,
+            source_id=source.id,
+            trust_status=source.trust_status,
+            visibility_status=(
+                "quarantined" if source.trust_status == "disputed" else "eligible"
+            ),
+        )
+
+        self._session.add(version)
+        self._session.flush()
+        return version
 
     # ------------------------------------------------------------------
     # Generation operations
