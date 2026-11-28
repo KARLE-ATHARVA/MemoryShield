@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.agent import router as agent_router
 from app.api.ingestion import router as ingestion_router
 from app.api.memory import router as memory_router
 from app.core.config import get_settings
@@ -29,6 +30,7 @@ app.add_middleware(
 
 app.include_router(memory_router)
 app.include_router(ingestion_router)
+app.include_router(agent_router)
 
 
 @app.get("/")

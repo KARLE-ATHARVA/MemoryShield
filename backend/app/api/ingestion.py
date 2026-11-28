@@ -15,10 +15,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.memory import (
+    _resolve_workspace,
     authenticate_agent,
     authorized_workspace,
     get_db,
-    _resolve_workspace,
 )
 from app.ingestion.service import SupplierIngestionService
 from app.ingestion.supplier_parser import (
@@ -116,12 +116,8 @@ def ingest_supplier_document(
             workspace_id=result.workspace_id,
             source_id=result.source_id,
             supplier_id=result.supplier_id,
-            claim_version_ids=list(
-                result.claim_version_ids
-            ),
-            newly_created_versions=(
-                result.newly_created_versions
-            ),
+            claim_version_ids=list(result.claim_version_ids),
+            newly_created_versions=(result.newly_created_versions),
             source_trust_status="unverified",
             activated=False,
         )
