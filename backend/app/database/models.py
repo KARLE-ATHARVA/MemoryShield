@@ -255,11 +255,23 @@ class RetrievalEvent(Base):
     __tablename__ = "retrieval_events"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str | None] = mapped_column(
+        ForeignKey("memory_workspaces.id"), nullable=True
+    )
+    generation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     run_id: Mapped[str] = mapped_column(String(100))
     query: Mapped[str] = mapped_column(Text)
     retrieved_version_ids: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["generation_id", "workspace_id"],
+            ["memory_generations.id", "memory_generations.workspace_id"],
+            name="fk_retrieval_generation_workspace",
+        ),
     )
 
 

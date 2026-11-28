@@ -54,6 +54,7 @@ from app.database.models import (
     MemoryGeneration,
     MemorySecurityAudit,
     MemoryWorkspace,
+    RetrievalEvent,
     Source,
 )
 from app.memory.policy import (
@@ -115,6 +116,30 @@ class WorkspaceContext:
 # ---------------------------------------------------------------------------
 # Gateway
 # ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RetrievedMemory:
+    """Immutable snapshot of an agent-visible memory value."""
+
+    version_id: str
+    claim_id: str
+    source_id: str
+    subject_key: str
+    field_key: str
+    value: str
+    version_number: int
+
+
+@dataclass(frozen=True)
+class MemoryRetrievalResult:
+    """Memory snapshot and its committed-intent retrieval reference."""
+
+    retrieval_event_id: str
+    workspace_id: str
+    generation_id: str | None
+    run_id: str
+    memories: tuple[RetrievedMemory, ...]
 
 
 class MemoryGateway:
@@ -461,6 +486,85 @@ class MemoryGateway:
             results.append(version)
 
         return results
+
+    def retrieve_with_provenance(
+        self,
+        ctx: WorkspaceContext,
+        run_id: str,
+        query: str,
+        subject_key: str | None = None,
+        field_key: str | None = None,
+        sandbox_mode: bool = False,
+    ) -> MemoryRetrievalResult:
+        """Read active memory and record exactly what was returned.
+
+        The returned result is an immutable snapshot. The retrieval
+        event is only durable when the caller commits the transaction.
+        """
+        if not isinstance(run_id, str) or not run_id.strip() or len(run_id) > 100:
+            raise ValueError("Invalid agent run ID.")
+
+        if not isinstance(query, str) or not query.strip() or len(query) > 4096:
+            raise ValueError("Invalid retrieval query.")
+
+        # This method locks the workspace in get_active_versions().
+        # Gateway activation/quarantine must follow the same
+        # workspace-first locking discipline.
+        versions = self.get_active_versions(
+            ctx,
+            subject_key=subject_key,
+            field_key=field_key,
+            sandbox_mode=sandbox_mode,
+        )
+
+        ws = self._session.get(
+            MemoryWorkspace,
+            ctx.workspace_id,
+            populate_existing=True,
+        )
+        if ws is None or ws.workspace_key != ctx.workspace_key:
+            raise WorkspaceNotFoundError("Invalid workspace context.")
+
+        generation_id = ws.active_generation_id
+
+        snapshots = []
+        for version in versions:
+            claim = self._session.get(Claim, version.claim_id)
+            if claim is None or claim.workspace_id != ws.id:
+                raise CrossWorkspaceError(
+                    "Retrieval evidence belongs to another workspace."
+                )
+
+            snapshots.append(
+                RetrievedMemory(
+                    version_id=version.id,
+                    claim_id=claim.id,
+                    source_id=version.source_id,
+                    subject_key=claim.subject_key,
+                    field_key=claim.field_key,
+                    value=version.value,
+                    version_number=version.version_number,
+                )
+            )
+
+        event = RetrievalEvent(
+            workspace_id=ws.id,
+            generation_id=generation_id,
+            run_id=run_id,
+            query=query,
+            retrieved_version_ids=[item.version_id for item in snapshots],
+        )
+
+        self._session.add(event)
+        self._session.flush()
+
+        return MemoryRetrievalResult(
+            retrieval_event_id=event.id,
+            workspace_id=ws.id,
+            generation_id=generation_id,
+            run_id=run_id,
+            memories=tuple(snapshots),
+        )
 
     # ------------------------------------------------------------------
     # Generation operations

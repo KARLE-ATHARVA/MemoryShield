@@ -116,9 +116,9 @@ jobs:
           engine.dispose()
 
           assert audit_exists is not None, "Security audit table missing"
-          assert count == 8, f"Expected 8 immutable triggers, got {count}"
+          assert count == 9, f"Expected 9 immutable triggers, got {count}"
 
-          print("Security audit table and all 8 triggers verified")
+          print("Security audit table and all 9 triggers verified")
           PY
 
       - name: Ruff lint
