@@ -224,6 +224,11 @@ class DependencyEdge(Base):
     child_type: Mapped[str] = mapped_column(String(50))
     child_id: Mapped[str] = mapped_column(String(36))
     relationship_type: Mapped[str] = mapped_column(String(50))
+    # Provenance is always queried through a workspace boundary.  This is
+    # nullable only for pre-C records that predate workspace-owned sources.
+    workspace_id: Mapped[str | None] = mapped_column(
+        ForeignKey("memory_workspaces.id"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
@@ -243,6 +248,7 @@ class DependencyEdge(Base):
         ),
         Index("ix_dependency_parent", "parent_type", "parent_id"),
         Index("ix_dependency_child", "child_type", "child_id"),
+        Index("ix_dependency_workspace", "workspace_id"),
     )
 
 

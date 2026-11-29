@@ -65,6 +65,7 @@ from app.memory.policy import (
     Operation,
     TrustLevel,
 )
+from app.memory.provenance import ProvenanceService
 from app.memory.security import (
     ActorRole,
     AuthorizationContext,
@@ -162,6 +163,7 @@ class MemoryGateway:
     ) -> None:
         self._session = session
         self._policy = policy or MemoryTrustPolicy()
+        self._provenance = ProvenanceService(session)
 
     # ------------------------------------------------------------------
     # Workspace resolution
@@ -368,6 +370,14 @@ class MemoryGateway:
 
         self._session.add(version)
         self._session.flush()
+        self._provenance.record_edge(
+            ctx.workspace_id,
+            "source",
+            source.id,
+            "claim_version",
+            version.id,
+            "extracted_from",
+        )
         return version
 
     def get_active_versions(
@@ -558,6 +568,15 @@ class MemoryGateway:
 
         self._session.add(event)
         self._session.flush()
+        for item in snapshots:
+            self._provenance.record_edge(
+                ws.id,
+                "claim_version",
+                item.version_id,
+                "retrieval",
+                event.id,
+                "retrieved_in",
+            )
 
         return MemoryRetrievalResult(
             retrieval_event_id=event.id,
@@ -625,6 +644,14 @@ class MemoryGateway:
 
         self._session.add(decision)
         self._session.flush()
+        self._provenance.record_edge(
+            ws.id,
+            "retrieval",
+            retrieval.id,
+            "decision",
+            decision.id,
+            "informed_decision",
+        )
 
         return decision
 
@@ -692,6 +719,15 @@ class MemoryGateway:
             )
 
         self._session.flush()
+        for vid in version_ids:
+            self._provenance.record_edge(
+                ctx.workspace_id,
+                "claim_version",
+                vid,
+                "generation",
+                generation.id,
+                "included_in",
+            )
         return generation
 
     def activate_generation(

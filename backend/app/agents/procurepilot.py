@@ -82,6 +82,8 @@ class ProcurePilotAgent:
         question: str,
         subject_key: str | None = None,
         field_key: str | None = None,
+        *,
+        _sandbox_mode: bool = False,
     ) -> AgentRunResult:
         """Answer a supplier question using active workspace memory.
 
@@ -111,7 +113,7 @@ class ProcurePilotAgent:
             query=question,
             subject_key=subject_key,
             field_key=field_key,
-            sandbox_mode=False,
+            sandbox_mode=_sandbox_mode,
         )
 
         # 2. Build memory context for the model.
