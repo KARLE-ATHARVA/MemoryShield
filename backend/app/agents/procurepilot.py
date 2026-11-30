@@ -164,9 +164,7 @@ class ProcurePilotAgent:
             return self._client.chat(messages)
         except OllamaUnavailableError:
             logger.warning(
-                "Ollama unavailable during ProcurePilot run; returning safe fallback."
+                "Ollama unavailable during ProcurePilot inference; "
+                "no AgentDecision will be recorded."
             )
-            return (
-                "I am unable to retrieve supplier information at this time "
-                "because the AI model service is unavailable."
-            )
+            raise

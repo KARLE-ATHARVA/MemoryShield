@@ -20,6 +20,7 @@ from app.database.models import (
     Claim,
     ClaimVersion,
     DependencyEdge,
+    GenerationClaimVersion,
     MemoryGeneration,
     RetrievalEvent,
     Source,
@@ -60,6 +61,8 @@ class ProvenanceNode:
 class ProvenanceTrace:
     nodes: tuple[ProvenanceNode, ...]
     edges: tuple[DependencyEdge, ...]
+    generation_id: str | None = None
+    generation_membership_version_ids: tuple[str, ...] = ()
 
 
 class ProvenanceService:
@@ -214,9 +217,28 @@ class ProvenanceService:
         not asserted to have caused the model output unless a later behavioral
         verification records that separately.
         """
-        return self.traverse(
+        trace = self.traverse(
             workspace_id,
             "decision",
             decision_id,
             direction="upstream",
+        )
+        decision = self._session.get(AgentDecision, decision_id)
+        if decision is None or decision.retrieval_event_id is None:
+            return trace
+        retrieval = self._session.get(RetrievalEvent, decision.retrieval_event_id)
+        if retrieval is None or retrieval.generation_id is None:
+            return trace
+        memberships = self._session.scalars(
+            select(GenerationClaimVersion.version_id).where(
+                GenerationClaimVersion.generation_id == retrieval.generation_id,
+                GenerationClaimVersion.workspace_id == workspace_id,
+            )
+        ).all()
+        return ProvenanceTrace(
+            nodes=trace.nodes
+            + (ProvenanceNode("generation", retrieval.generation_id),),
+            edges=trace.edges,
+            generation_id=retrieval.generation_id,
+            generation_membership_version_ids=tuple(memberships),
         )

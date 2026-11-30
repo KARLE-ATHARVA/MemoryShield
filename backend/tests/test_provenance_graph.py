@@ -92,6 +92,8 @@ def test_records_real_source_to_decision_provenance(db):
         decision.id,
     }
     assert trace.edges
+    assert trace.generation_id == generation.id
+    assert version.id in trace.generation_membership_version_ids
 
 
 @pytest.mark.integration

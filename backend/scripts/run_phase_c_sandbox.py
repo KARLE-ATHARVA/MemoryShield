@@ -1,7 +1,7 @@
 """Run the Phase C synthetic contamination demonstration on memoryshield_test.
 
 Usage (from ``backend``):
-    DATABASE_URL=.../memoryshield_test MEMORYSHIELD_TEST_SANDBOX=1 \
+    DATABASE_URL=.../memoryshield_test ENVIRONMENT=test MEMORYSHIELD_TEST_SANDBOX=1 \
         .venv/bin/python scripts/run_phase_c_sandbox.py
 
 It only permits the isolated test database and creates a fresh, uniquely named
@@ -87,7 +87,9 @@ def main() -> None:
         contaminated_run = sandbox.run_agent(ctx, "What is Acme's bank account?")
         session.commit()
 
-    # Independent database session proves the evidence did not live in Python memory.
+    # A fresh Engine and Session prove the evidence did not live in Python memory.
+    engine.dispose()
+    engine = create_engine(url)
     with Session(engine, expire_on_commit=False) as session:
         ctx = MemoryGateway(session).resolve_workspace(key)
         persisted_run = ContaminationSandbox(session).run_agent(

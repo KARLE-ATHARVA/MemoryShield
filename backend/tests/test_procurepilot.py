@@ -30,7 +30,7 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -332,8 +332,8 @@ def test_agent_decision_links_to_retrieval_event(db):
 
 
 @pytest.mark.integration
-def test_agent_llm_failure_returns_safe_fallback(db):
-    """When Ollama is unavailable, agent returns a safe fallback — no fabrication."""
+def test_agent_llm_failure_creates_no_decision(db):
+    """Model failure propagates and leaves no fabricated decision behind."""
     ids = _setup_active_acme_memory(db, f"pp-fail-{uuid4()}")
     ctx = ids["ctx"]
 
@@ -342,12 +342,11 @@ def test_agent_llm_failure_returns_safe_fallback(db):
     mock_client.chat.side_effect = OllamaUnavailableError("refused")
 
     agent = ProcurePilotAgent(session=db, ollama_client=mock_client)
-    result = agent.run(ctx, "Bank account?")
-
-    assert "unavailable" in result.answer.lower()
-    # Must still record retrieval event and decision
-    assert result.retrieval_event_id
-    assert result.decision_id
+    count_before = db.scalar(select(func.count(AgentDecision.id)))
+    with pytest.raises(OllamaUnavailableError):
+        agent.run(ctx, "Bank account?")
+    assert db.scalar(select(func.count(AgentDecision.id))) == count_before
+    mock_client.chat.assert_called_once()
 
 
 @pytest.mark.integration

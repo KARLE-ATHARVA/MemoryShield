@@ -395,6 +395,10 @@ class MemoryGateway:
         The caller owns the database transaction.
         Retrieval provenance will be recorded in B2.4.
         """
+        if sandbox_mode:
+            from app.memory.sandbox import require_sandbox_boundary
+
+            require_sandbox_boundary(self._session, ctx)
         if subject_key is not None and (
             not isinstance(subject_key, str) or not subject_key.strip()
         ):
@@ -743,6 +747,10 @@ class MemoryGateway:
         The caller owns the Session transaction and must commit or
         roll back the entire operation. No commit occurs here.
         """
+        if sandbox_mode:
+            from app.memory.sandbox import require_sandbox_boundary
+
+            require_sandbox_boundary(self._session, ctx)
         decision = self._policy.evaluate(
             MemoryPolicyContext(
                 operation=Operation.ACTIVATE,

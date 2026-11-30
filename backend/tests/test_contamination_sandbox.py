@@ -57,6 +57,7 @@ def test_sandbox_persists_contaminated_retrieval_without_production_bypass(monke
             gateway.activate_generation(ctx, candidate.id, TrustLevel.PROVISIONAL)
 
         monkeypatch.setenv("MEMORYSHIELD_TEST_SANDBOX", "1")
+        monkeypatch.setenv("ENVIRONMENT", "test")
         sandbox = ContaminationSandbox(first)
         sandbox_generation = sandbox.admit_provisional_snapshot(ctx, [version.id])
         first_result = sandbox.run_agent(
@@ -96,6 +97,7 @@ def test_sandbox_requires_explicit_boundary(monkeypatch):
         with pytest.raises(SandboxBoundaryError):
             sandbox.admit_provisional_snapshot(ctx, ["not-a-real-version"])
         monkeypatch.setenv("MEMORYSHIELD_TEST_SANDBOX", "1")
+        monkeypatch.setenv("ENVIRONMENT", "test")
         with pytest.raises(SandboxBoundaryError, match="workspace key"):
             sandbox.admit_provisional_snapshot(ctx, ["not-a-real-version"])
     engine.dispose()

@@ -23,6 +23,29 @@ class SandboxBoundaryError(PermissionError):
     """Raised when a caller tries to use the simulation outside its boundary."""
 
 
+def require_sandbox_boundary(session: Session, ctx: WorkspaceContext) -> None:
+    """Require the real connected database to be the designated test database."""
+    if os.environ.get("MEMORYSHIELD_TEST_SANDBOX") != "1":
+        raise SandboxBoundaryError("Phase C sandbox is disabled.")
+    if os.environ.get("ENVIRONMENT") != "test":
+        raise SandboxBoundaryError("Phase C sandbox requires the test environment.")
+    if not ctx.workspace_key.startswith("sandbox-"):
+        raise SandboxBoundaryError("Sandbox workspace key is required.")
+    try:
+        connection = session.connection()
+        if connection.dialect.name != "postgresql":
+            raise SandboxBoundaryError("Phase C sandbox requires PostgreSQL.")
+        database_name = connection.exec_driver_sql(
+            "SELECT current_database()"
+        ).scalar_one()
+    except SandboxBoundaryError:
+        raise
+    except Exception as exc:
+        raise SandboxBoundaryError("Unable to verify the sandbox database.") from exc
+    if database_name != "memoryshield_test":
+        raise SandboxBoundaryError("Phase C sandbox requires memoryshield_test.")
+
+
 class ContaminationSandbox:
     """Test-only admission boundary for a persistently stored unsafe snapshot."""
 
@@ -34,10 +57,8 @@ class ContaminationSandbox:
         self._gateway = MemoryGateway(session)
 
     def _require_boundary(self, ctx: WorkspaceContext) -> None:
-        if os.environ.get(self.ENVIRONMENT_SWITCH) != "1":
-            raise SandboxBoundaryError("Phase C sandbox is disabled.")
-        if not ctx.workspace_key.startswith(self.WORKSPACE_PREFIX):
-            raise SandboxBoundaryError("Sandbox workspace key is required.")
+        """Fail closed unless running against the isolated test database."""
+        require_sandbox_boundary(self._session, ctx)
 
     def admit_provisional_snapshot(
         self, ctx: WorkspaceContext, version_ids: list[str]

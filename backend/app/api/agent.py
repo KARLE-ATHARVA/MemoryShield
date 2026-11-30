@@ -20,6 +20,7 @@ from app.api.memory import (
     authorized_workspace,
     get_db,
 )
+from app.intelligence.ollama_client import OllamaUnavailableError
 from app.memory.agent_auth import AgentPrincipal
 from app.memory.gateway import (
     CrossWorkspaceError,
@@ -84,6 +85,12 @@ def run_agent(
             model_used=result.model_used,
         )
 
+    except OllamaUnavailableError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=503,
+            detail="AI model service is temporarily unavailable.",
+        ) from exc
     except (WorkspaceNotFoundError, CrossWorkspaceError) as exc:
         db.rollback()
         raise HTTPException(status_code=403, detail="Access denied.") from exc
