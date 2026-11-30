@@ -63,6 +63,7 @@ class ProvenanceTrace:
     edges: tuple[DependencyEdge, ...]
     generation_id: str | None = None
     generation_membership_version_ids: tuple[str, ...] = ()
+    truncated: bool = False
 
 
 class ProvenanceService:
@@ -175,11 +176,16 @@ class ProvenanceService:
         frontier = [(node_type, node_id)]
         nodes = [ProvenanceNode(node_type, node_id)]
         edges: list[DependencyEdge] = []
+        truncated = False
         for _ in range(max_depth):
             if not frontier or len(edges) >= max_results:
                 break
             next_frontier: list[tuple[str, str]] = []
             for kind, identifier in frontier:
+                if len(edges) >= max_results:
+                    # Remaining frontier nodes were not examined.
+                    truncated = True
+                    break
                 if direction == "upstream":
                     stmt = select(DependencyEdge).where(
                         DependencyEdge.workspace_id == workspace_id,
@@ -193,9 +199,10 @@ class ProvenanceService:
                         DependencyEdge.parent_id == identifier,
                     )
                 for edge in self._session.scalars(
-                    stmt.order_by(DependencyEdge.id)
+                    stmt.order_by(DependencyEdge.id).limit(max_results - len(edges) + 1)
                 ).all():
                     if len(edges) >= max_results:
+                        truncated = True
                         break
                     edges.append(edge)
                     other = (
@@ -207,8 +214,38 @@ class ProvenanceService:
                         visited.add(other)
                         nodes.append(ProvenanceNode(*other))
                         next_frontier.append(other)
+                if truncated:
+                    break
             frontier = next_frontier
-        return ProvenanceTrace(tuple(nodes), tuple(edges))
+        # Check whether a depth boundary hides any adjacent edge, including
+        # max_depth=0. This avoids reporting incomplete results as complete.
+        if frontier and not truncated:
+            for kind, identifier in frontier:
+                side_type = (
+                    DependencyEdge.child_type
+                    if direction == "upstream"
+                    else DependencyEdge.parent_type
+                )
+                side_id = (
+                    DependencyEdge.child_id
+                    if direction == "upstream"
+                    else DependencyEdge.parent_id
+                )
+                if (
+                    self._session.scalar(
+                        select(DependencyEdge.id)
+                        .where(
+                            DependencyEdge.workspace_id == workspace_id,
+                            side_type == kind,
+                            side_id == identifier,
+                        )
+                        .limit(1)
+                    )
+                    is not None
+                ):
+                    truncated = True
+                    break
+        return ProvenanceTrace(tuple(nodes), tuple(edges), truncated=truncated)
 
     def trace_decision(self, workspace_id: str, decision_id: str) -> ProvenanceTrace:
         """Return actual exposure evidence leading to a recorded decision.
@@ -241,4 +278,5 @@ class ProvenanceService:
             edges=trace.edges,
             generation_id=retrieval.generation_id,
             generation_membership_version_ids=tuple(memberships),
+            truncated=trace.truncated,
         )

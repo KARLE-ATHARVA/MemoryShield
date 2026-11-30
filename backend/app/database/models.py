@@ -405,6 +405,8 @@ class Incident(Base):
     )
     suspect_node_type: Mapped[str] = mapped_column(String(50))
     suspect_node_id: Mapped[str] = mapped_column(String(36))
+    reason: Mapped[str] = mapped_column(Text, default="")
+    actor_id: Mapped[str] = mapped_column(String(150), default="system")
     status: Mapped[str] = mapped_column(String(30), default="open")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
