@@ -67,6 +67,7 @@ class ContaminationSandbox:
         self._require_boundary(ctx)
         if not version_ids:
             raise ValueError("Sandbox admission requires persisted evidence.")
+        saw_provisional = False
         for version_id in version_ids:
             version = self._session.get(ClaimVersion, version_id)
             if version is None:
@@ -82,13 +83,19 @@ class ContaminationSandbox:
                 raise CrossWorkspaceError(
                     "Sandbox evidence belongs to another workspace."
                 )
-            if (
-                version.trust_status != "provisional"
-                or source.trust_status != "provisional"
+            if version.trust_status == source.trust_status == "provisional":
+                saw_provisional = True
+            elif (
+                version.trust_status != "verified" or source.trust_status != "verified"
             ):
                 raise SandboxBoundaryError(
-                    "Only lower-trust provisional evidence is simulatable."
+                    "Sandbox snapshots require verified or provisional evidence."
                 )
+
+        if not saw_provisional:
+            raise SandboxBoundaryError(
+                "Sandbox admission requires provisional evidence."
+            )
 
         generation = self._gateway.create_candidate_generation(ctx, version_ids)
         self._gateway.activate_generation(

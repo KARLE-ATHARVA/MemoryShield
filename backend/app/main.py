@@ -6,6 +6,7 @@ from app.api.agent import router as agent_router
 from app.api.ingestion import router as ingestion_router
 from app.api.investigations import router as investigations_router
 from app.api.memory import router as memory_router
+from app.api.recovery import router as recovery_router
 from app.core.config import get_settings
 from app.database.session import check_database
 
@@ -33,6 +34,7 @@ app.include_router(memory_router)
 app.include_router(ingestion_router)
 app.include_router(agent_router)
 app.include_router(investigations_router)
+app.include_router(recovery_router)
 
 
 @app.get("/")

@@ -195,6 +195,10 @@ class MemoryArtifact(Base):
     __tablename__ = "memory_artifacts"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    # Historical artifacts remain unowned until a trustworthy attribution exists.
+    workspace_id: Mapped[str | None] = mapped_column(
+        ForeignKey("memory_workspaces.id"), nullable=True, index=True
+    )
     artifact_type: Mapped[str] = mapped_column(String(50))
     content: Mapped[str] = mapped_column(Text)
     visibility_status: Mapped[str] = mapped_column(String(30), default="eligible")
