@@ -1,10 +1,12 @@
 """Reviewer-only recovery proposal endpoints; candidate activation is absent."""
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.investigations import authenticate_reviewer
@@ -18,9 +20,30 @@ from app.memory.security import (
     AuthorizationContext,
     AuthorizationDeniedError,
 )
-from app.recovery.planning import RecoveryPlanner, RecoveryPlanningError
+from app.recovery.planning import (
+    RecoveryPlanner,
+    RecoveryPlanningError,
+    RecoveryStaleError,
+)
 
 router = APIRouter(prefix="/api/recovery", tags=["Recovery"])
+logger = logging.getLogger(__name__)
+
+
+def _record_failed_attempt(db, ctx, actor, job_id: str, operation: str) -> None:
+    """Attempt an audit in a new transaction after the failed operation."""
+    try:
+        db.rollback()
+        RecoveryPlanner(db).record_failure(ctx, job_id, actor, operation)
+        db.commit()
+    except (
+        SQLAlchemyError,
+        RecoveryPlanningError,
+        InvestigationError,
+        AuthorizationDeniedError,
+    ):
+        db.rollback()
+        logger.warning("Recovery failure audit could not be persisted.")
 
 
 class PlanRequest(BaseModel):
@@ -95,6 +118,10 @@ def get_plan(
             "plan": job.plan,
             "candidate_generation_id": job.candidate_generation_id,
         }
+    except RecoveryStaleError as exc:
+        raise HTTPException(
+            status_code=409, detail="Recovery candidate is stale."
+        ) from exc
     except (RecoveryPlanningError, InvestigationError) as exc:
         raise HTTPException(status_code=404, detail="Recovery plan not found.") from exc
 
@@ -117,17 +144,12 @@ def approve(
         db.commit()
         return result
     except (RecoveryPlanningError, InvestigationError, AuthorizationDeniedError) as exc:
-        db.rollback()
-        try:
-            RecoveryPlanner(db).record_failure(ctx, job_id, actor, "approve")
-            db.commit()
-        except (RecoveryPlanningError, InvestigationError, AuthorizationDeniedError):
-            db.rollback()
+        _record_failed_attempt(db, ctx, actor, job_id, "approve")
         raise HTTPException(
             status_code=409, detail="Recovery approval is unavailable or stale."
         ) from exc
     except Exception:
-        db.rollback()
+        _record_failed_attempt(db, ctx, actor, job_id, "approve")
         raise
 
 
@@ -150,17 +172,12 @@ def build_candidate(
         db.commit()
         return result
     except (RecoveryPlanningError, InvestigationError, AuthorizationDeniedError) as exc:
-        db.rollback()
-        try:
-            RecoveryPlanner(db).record_failure(ctx, job_id, actor, "candidate")
-            db.commit()
-        except (RecoveryPlanningError, InvestigationError, AuthorizationDeniedError):
-            db.rollback()
+        _record_failed_attempt(db, ctx, actor, job_id, "candidate")
         raise HTTPException(
             status_code=409, detail="Candidate cannot be constructed from this plan."
         ) from exc
     except Exception:
-        db.rollback()
+        _record_failed_attempt(db, ctx, actor, job_id, "candidate")
         raise
 
 
@@ -174,6 +191,10 @@ def ledger(
     ctx, actor = _context(principal, workspace_key, db)
     try:
         job = RecoveryPlanner(db).get_plan(ctx, job_id, actor)
+    except RecoveryStaleError as exc:
+        raise HTTPException(
+            status_code=409, detail="Recovery candidate is stale."
+        ) from exc
     except (RecoveryPlanningError, InvestigationError) as exc:
         raise HTTPException(status_code=404, detail="Recovery plan not found.") from exc
     events = db.scalars(

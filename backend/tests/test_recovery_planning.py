@@ -6,15 +6,18 @@ from threading import Barrier
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.database.models import (
+    AgentDecision,
     ClaimVersion,
     DependencyEdge,
     GenerationClaimVersion,
     MemoryArtifact,
+    MemoryGeneration,
     MemorySecurityAudit,
     MemoryWorkspace,
     RecoveryJob,
@@ -22,7 +25,7 @@ from app.database.models import (
     Source,
 )
 from app.forensics.investigation import InvestigationService
-from app.memory.gateway import MemoryGateway
+from app.memory.gateway import MemoryGateway, PolicyDeniedError
 from app.memory.policy import TrustLevel
 from app.memory.sandbox import ContaminationSandbox
 from app.memory.security import (
@@ -43,7 +46,7 @@ def test_preview_preserves_active_generation_and_rejects_agents():
     with engine.connect() as connection:
         transaction = connection.begin()
         with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
-            ctx, source, version, generation, _, _ = _record_decision_chain(db)
+            ctx, source, version, generation, retrieval, _ = _record_decision_chain(db)
             reviewer = AuthorizationContext(
                 "reviewer", ActorRole.REVIEWER, ctx.workspace_id
             )
@@ -68,6 +71,65 @@ def test_preview_preserves_active_generation_and_rejects_agents():
             assert preview["actions"][0]["excluded_version_id"] == version.id
             assert preview["actions"][0]["action"] == "REQUIRE_MANUAL_REVIEW"
             assert not preview["ready"]
+            with (
+                pytest.raises(RuntimeError, match="rollback missing decision"),
+                db.begin_nested(),
+            ):
+                db.add(
+                    AgentDecision(
+                        run_id=retrieval.run_id,
+                        retrieval_event_id=retrieval.retrieval_event_id,
+                        output="Legacy decision",
+                    )
+                )
+                db.flush()
+                with pytest.raises(
+                    RecoveryPlanningError, match="decision provenance edge"
+                ):
+                    planner.preview(ctx, case.id, reviewer)
+                raise RuntimeError("rollback missing decision")
+            with (
+                pytest.raises(RuntimeError, match="rollback missing retrieval"),
+                db.begin_nested(),
+            ):
+                db.add(
+                    RetrievalEvent(
+                        workspace_id=ctx.workspace_id,
+                        generation_id=generation.id,
+                        run_id="legacy-missing-edge",
+                        query="legacy",
+                        retrieved_version_ids=[version.id],
+                    )
+                )
+                db.flush()
+                with pytest.raises(
+                    RecoveryPlanningError, match="retrieval provenance edge"
+                ):
+                    planner.preview(ctx, case.id, reviewer)
+                raise RuntimeError("rollback missing retrieval")
+            with (
+                pytest.raises(RuntimeError, match="rollback missing edge"),
+                db.begin_nested(),
+            ):
+                legacy_generation = MemoryGeneration(
+                    workspace_id=ctx.workspace_id, state="candidate", base_revision=0
+                )
+                db.add(legacy_generation)
+                db.flush()
+                db.add(
+                    GenerationClaimVersion(
+                        generation_id=legacy_generation.id,
+                        workspace_id=ctx.workspace_id,
+                        claim_id=version.claim_id,
+                        version_id=version.id,
+                    )
+                )
+                db.flush()
+                with pytest.raises(
+                    RecoveryPlanningError, match="generation provenance edge"
+                ):
+                    planner.preview(ctx, case.id, reviewer)
+                raise RuntimeError("rollback missing edge")
             assert (
                 db.get(MemoryWorkspace, ctx.workspace_id).active_generation_id
                 == generation.id
@@ -302,11 +364,60 @@ def test_candidate_restores_reviewed_evidence_without_activation(monkeypatch):
             ).all()
             assert set(members) == {independent.id, unaffected.id}
             assert candidate.state == "candidate"
+            assert job.candidate_membership_digest
+            with pytest.raises(PolicyDeniedError, match="Recovery candidates"):
+                gateway.activate_generation(
+                    ctx, candidate.id, TrustLevel.VERIFIED, authorized_approval=True
+                )
+            with (
+                pytest.raises(DBAPIError, match="generation is frozen"),
+                db.begin_nested(),
+            ):
+                db.execute(
+                    text(
+                        "UPDATE memory_generations SET state = 'active' WHERE id = :gid"
+                    ),
+                    {"gid": candidate.id},
+                )
+            for sql in (
+                "DELETE FROM generation_claim_versions WHERE generation_id = :gid",
+                "UPDATE generation_claim_versions SET version_id = version_id WHERE generation_id = :gid",
+                "INSERT INTO generation_claim_versions (generation_id, claim_id, workspace_id, version_id) VALUES (:gid, :claim, :ws, :vid)",
+            ):
+                with pytest.raises(DBAPIError, match="frozen"), db.begin_nested():
+                    db.execute(
+                        text(sql),
+                        {
+                            "gid": candidate.id,
+                            "claim": poisoned.claim_id,
+                            "ws": ctx.workspace_id,
+                            "vid": poisoned.id,
+                        },
+                    )
             assert (
                 db.get(MemoryWorkspace, ctx.workspace_id).active_generation_id
                 == active_id
             )
             assert planner.build_candidate(ctx, job.id, reviewer).id == candidate.id
+            with pytest.raises(DBAPIError, match="immutable"), db.begin_nested():
+                db.execute(
+                    text(
+                        "UPDATE recovery_jobs SET candidate_membership_digest = :digest WHERE id = :job_id"
+                    ),
+                    {"digest": "0" * 64, "job_id": job.id},
+                )
+            with (
+                pytest.raises(RuntimeError, match="rollback stale candidate"),
+                db.begin_nested(),
+            ):
+                workspace = db.get(MemoryWorkspace, ctx.workspace_id)
+                workspace.revision += 1
+                db.flush()
+                with pytest.raises(RecoveryPlanningError, match="stale"):
+                    planner.build_candidate(ctx, job.id, reviewer)
+                with pytest.raises(RecoveryPlanningError, match="stale"):
+                    planner.get_plan(ctx, job.id, reviewer)
+                raise RuntimeError("rollback stale candidate")
         transaction.rollback()
     engine.dispose()
 

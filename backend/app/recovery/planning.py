@@ -9,6 +9,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database.models import (
+    AgentDecision,
     Claim,
     ClaimVersion,
     DependencyEdge,
@@ -18,6 +19,7 @@ from app.database.models import (
     MemorySecurityAudit,
     MemoryWorkspace,
     RecoveryJob,
+    RetrievalEvent,
     Source,
 )
 from app.forensics.investigation import InvestigationService
@@ -28,6 +30,10 @@ from app.memory.security import ActorRole, AuthorizationContext, require_authori
 
 class RecoveryPlanningError(ValueError):
     """The requested evidence cannot produce a safe recovery preview."""
+
+
+class RecoveryStaleError(RecoveryPlanningError):
+    """The workspace changed after the recovery snapshot was planned."""
 
 
 class RecoveryPlanner:
@@ -41,6 +47,73 @@ class RecoveryPlanner:
         return hashlib.sha256(
             json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
+
+    def _candidate_digest(self, generation: MemoryGeneration) -> str:
+        versions = list(
+            self.session.scalars(
+                select(GenerationClaimVersion.version_id)
+                .where(
+                    GenerationClaimVersion.generation_id == generation.id,
+                    GenerationClaimVersion.workspace_id == generation.workspace_id,
+                )
+                .order_by(GenerationClaimVersion.version_id)
+            ).all()
+        )
+        return self._plan_digest(
+            {
+                "generation_id": generation.id,
+                "workspace_id": generation.workspace_id,
+                "base_revision": generation.base_revision,
+                "version_ids": versions,
+            }
+        )
+
+    def _validate_candidate(
+        self, job: RecoveryJob, ws: MemoryWorkspace
+    ) -> MemoryGeneration:
+        approval = self.session.scalar(
+            select(MemorySecurityAudit)
+            .where(
+                MemorySecurityAudit.workspace_id == ws.id,
+                MemorySecurityAudit.target_id == job.id,
+                MemorySecurityAudit.operation == "recovery_plan_approved",
+                MemorySecurityAudit.actor_role == ActorRole.REVIEWER.value,
+            )
+            .order_by(
+                MemorySecurityAudit.created_at.desc(), MemorySecurityAudit.id.desc()
+            )
+            .limit(1)
+        )
+        if (
+            approval is None
+            or f"plan_sha256={self._plan_digest(job.plan)};" not in approval.reason
+        ):
+            raise RecoveryPlanningError("Recovery candidate approval digest mismatch.")
+        generation = self.session.get(
+            MemoryGeneration, job.candidate_generation_id, populate_existing=True
+        )
+        if (
+            generation is None
+            or generation.workspace_id != ws.id
+            or generation.state != "candidate"
+            or job.status != "verifying"
+        ):
+            raise RecoveryPlanningError(
+                "Recorded candidate is invalid or no longer pending."
+            )
+        if (
+            generation.base_revision != ws.revision
+            or job.plan.get("base_generation_id") != ws.active_generation_id
+        ):
+            raise RecoveryStaleError("Recovery candidate is stale.")
+        if (
+            not job.candidate_membership_digest
+            or self._candidate_digest(generation) != job.candidate_membership_digest
+        ):
+            raise RecoveryPlanningError(
+                "Recovery candidate membership digest mismatch."
+            )
+        return generation
 
     def create_plan(
         self,
@@ -82,6 +155,13 @@ class RecoveryPlanner:
         if job is None or job.plan.get("workspace_id") != ctx.workspace_id:
             raise RecoveryPlanningError("Recovery plan unavailable in this workspace.")
         InvestigationService(self.session).get(ctx, job.incident_id)
+        if job.candidate_generation_id:
+            ws = self.session.get(
+                MemoryWorkspace, ctx.workspace_id, populate_existing=True
+            )
+            if ws is None or ws.workspace_key != ctx.workspace_key:
+                raise WorkspaceNotFoundError("Invalid workspace context.")
+            self._validate_candidate(job, ws)
         return job
 
     def record_failure(
@@ -216,15 +296,7 @@ class RecoveryPlanner:
                 "Plan approval is missing or does not match the proposal."
             )
         if job.candidate_generation_id is not None:
-            generation = self.session.get(MemoryGeneration, job.candidate_generation_id)
-            if (
-                generation is None
-                or generation.workspace_id != ws.id
-                or generation.state != "candidate"
-                or job.status != "verifying"
-            ):
-                raise RecoveryPlanningError("Recorded candidate is no longer pending.")
-            return generation
+            return self._validate_candidate(job, ws)
         if job.status != "approved":
             raise RecoveryPlanningError("A reviewer-approved plan is required.")
         current = self.preview(
@@ -343,7 +415,9 @@ class RecoveryPlanner:
                 raise RecoveryPlanningError(
                     "Candidate relational retrieval membership failed verification."
                 )
+            digest = self._candidate_digest(candidate)
             job.candidate_generation_id = candidate.id
+            job.candidate_membership_digest = digest
             job.status = "verifying"
             self.session.add(
                 MemorySecurityAudit(
@@ -354,7 +428,7 @@ class RecoveryPlanner:
                     target_id=job.id,
                     old_status="approved",
                     new_status="verifying",
-                    reason=f"candidate={candidate.id}; pending Phase F verification",
+                    reason=f"candidate={candidate.id}; membership_sha256={job.candidate_membership_digest}; pending Phase F verification",
                     policy_version=POLICY_VERSION,
                 )
             )
@@ -425,6 +499,112 @@ class RecoveryPlanner:
             raise RecoveryPlanningError(
                 "No workspace-owned suspicious claim evidence exists."
             )
+        # The Phase D traversal detects missing upstream edges, but an absent
+        # downstream edge cannot be discovered by traversing that same graph.
+        # Reconcile graph claims with authoritative relational membership.
+        for vid in sorted(suspect_ids):
+            version = self.session.get(ClaimVersion, vid)
+            edge = self.session.scalar(
+                select(DependencyEdge.id).where(
+                    DependencyEdge.workspace_id == ctx.workspace_id,
+                    DependencyEdge.parent_type == "source",
+                    DependencyEdge.parent_id == version.source_id,
+                    DependencyEdge.child_type == "claim_version",
+                    DependencyEdge.child_id == vid,
+                    DependencyEdge.relationship_type == "extracted_from",
+                )
+            )
+            if edge is None:
+                raise RecoveryPlanningError(
+                    "Forensic evidence is incomplete: source provenance edge is missing."
+                )
+            memberships = self.session.scalars(
+                select(GenerationClaimVersion)
+                .where(
+                    GenerationClaimVersion.workspace_id == ctx.workspace_id,
+                    GenerationClaimVersion.version_id == vid,
+                )
+                .limit(1001)
+            ).all()
+            if len(memberships) > 1000:
+                raise RecoveryPlanningError(
+                    "Forensic evidence is incomplete: membership limit exceeded."
+                )
+            for membership in memberships:
+                edge = self.session.scalar(
+                    select(DependencyEdge.id).where(
+                        DependencyEdge.workspace_id == ctx.workspace_id,
+                        DependencyEdge.parent_type == "claim_version",
+                        DependencyEdge.parent_id == vid,
+                        DependencyEdge.child_type == "generation",
+                        DependencyEdge.child_id == membership.generation_id,
+                        DependencyEdge.relationship_type == "included_in",
+                    )
+                )
+                if edge is None:
+                    raise RecoveryPlanningError(
+                        "Forensic evidence is incomplete: generation provenance edge is missing."
+                    )
+        # Bound the scan; legacy JSON retrieval membership has no relational FK.
+        retrievals = self.session.scalars(
+            select(RetrievalEvent)
+            .where(RetrievalEvent.workspace_id == ctx.workspace_id)
+            .limit(10001)
+        ).all()
+        if len(retrievals) > 10000:
+            raise RecoveryPlanningError(
+                "Forensic evidence is incomplete: retrieval scan limit exceeded."
+            )
+        for retrieval in retrievals:
+            if not isinstance(retrieval.retrieved_version_ids, list) or any(
+                not isinstance(value, str) for value in retrieval.retrieved_version_ids
+            ):
+                raise RecoveryPlanningError(
+                    "Forensic evidence is incomplete: malformed retrieval evidence."
+                )
+            for vid in suspect_ids.intersection(retrieval.retrieved_version_ids):
+                edge = self.session.scalar(
+                    select(DependencyEdge.id).where(
+                        DependencyEdge.workspace_id == ctx.workspace_id,
+                        DependencyEdge.parent_type == "claim_version",
+                        DependencyEdge.parent_id == vid,
+                        DependencyEdge.child_type == "retrieval",
+                        DependencyEdge.child_id == retrieval.id,
+                        DependencyEdge.relationship_type == "retrieved_in",
+                    )
+                )
+                if edge is None:
+                    raise RecoveryPlanningError(
+                        "Forensic evidence is incomplete: retrieval provenance edge is missing."
+                    )
+                decisions = self.session.scalars(
+                    select(AgentDecision)
+                    .where(AgentDecision.retrieval_event_id == retrieval.id)
+                    .limit(1001)
+                ).all()
+                if len(decisions) > 1000:
+                    raise RecoveryPlanningError(
+                        "Forensic evidence is incomplete: decision limit exceeded."
+                    )
+                for decision in decisions:
+                    if decision.run_id != retrieval.run_id:
+                        raise RecoveryPlanningError(
+                            "Forensic evidence is incomplete: decision run mismatch."
+                        )
+                    recorded = self.session.scalar(
+                        select(DependencyEdge.id).where(
+                            DependencyEdge.workspace_id == ctx.workspace_id,
+                            DependencyEdge.parent_type == "retrieval",
+                            DependencyEdge.parent_id == retrieval.id,
+                            DependencyEdge.child_type == "decision",
+                            DependencyEdge.child_id == decision.id,
+                            DependencyEdge.relationship_type == "informed_decision",
+                        )
+                    )
+                    if recorded is None:
+                        raise RecoveryPlanningError(
+                            "Forensic evidence is incomplete: decision provenance edge is missing."
+                        )
         membership = self.session.scalars(
             select(GenerationClaimVersion)
             .where(
@@ -548,6 +728,13 @@ class RecoveryPlanner:
             "suspect_version_ids": sorted(suspect_ids),
             "actions": actions,
             "selected_replacements": dict(sorted(replacements.items())),
+            "provenance_completeness": {
+                "status": "supported_relational_scope_checked",
+                "unresolved": [
+                    "Unsupported or unrecorded derived artifact dependencies cannot be proven absent."
+                ],
+                "scope": "Workspace-owned source, claim versions, generation memberships, retrievals and linked decisions within bounded checks.",
+            },
             "ready": False,
             "limitations": [
                 "Preview only; source verification history and artifact dependencies require review.",

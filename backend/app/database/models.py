@@ -438,6 +438,9 @@ class RecoveryJob(Base):
     candidate_generation_id: Mapped[str | None] = mapped_column(
         ForeignKey("memory_generations.id"), nullable=True
     )
+    candidate_membership_digest: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
     status: Mapped[str] = mapped_column(String(30), default="planned")
     plan: Mapped[dict] = mapped_column(JSON, default=dict)
     verification_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)

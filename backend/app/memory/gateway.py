@@ -55,6 +55,7 @@ from app.database.models import (
     MemoryGeneration,
     MemorySecurityAudit,
     MemoryWorkspace,
+    RecoveryJob,
     RetrievalEvent,
     Source,
 )
@@ -785,6 +786,18 @@ class MemoryGateway:
 
         if generation.workspace_id != ws.id:
             raise CrossWorkspaceError("Candidate belongs to another workspace.")
+
+        if (
+            self._session.scalar(
+                select(RecoveryJob.id)
+                .where(RecoveryJob.candidate_generation_id == generation.id)
+                .limit(1)
+            )
+            is not None
+        ):
+            raise PolicyDeniedError(
+                "Recovery candidates cannot be activated before Phase F verification is implemented."
+            )
 
         if generation.state != "candidate":
             raise ValueError("Only candidate generations can be activated.")
