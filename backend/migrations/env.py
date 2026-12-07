@@ -15,8 +15,8 @@ config.set_main_option(
     get_settings().database_url.replace("%", "%%"),
 )
 
-from app.database.base import Base
 from app.database import models  # noqa: F401
+from app.database.base import Base
 
 target_metadata = Base.metadata
 

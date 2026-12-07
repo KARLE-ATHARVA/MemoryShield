@@ -66,11 +66,7 @@ def upgrade() -> None:
     for table_name, mutable_column in PROTECTED_TABLES:
         trigger_name = f"trg_{table_name}_immutable"
 
-        argument = (
-            f"'{mutable_column}'"
-            if mutable_column is not None
-            else ""
-        )
+        argument = f"'{mutable_column}'" if mutable_column is not None else ""
 
         op.execute(
             f"""
@@ -87,11 +83,6 @@ def downgrade() -> None:
     for table_name, _ in reversed(PROTECTED_TABLES):
         trigger_name = f"trg_{table_name}_immutable"
 
-        op.execute(
-            f"DROP TRIGGER IF EXISTS {trigger_name} "
-            f"ON {table_name};"
-        )
+        op.execute(f"DROP TRIGGER IF EXISTS {trigger_name} ON {table_name};")
 
-    op.execute(
-        f"DROP FUNCTION IF EXISTS {FUNCTION_NAME}();"
-    )
+    op.execute(f"DROP FUNCTION IF EXISTS {FUNCTION_NAME}();")

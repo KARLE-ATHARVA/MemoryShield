@@ -27,21 +27,20 @@ are added directly.
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.engine import Connection
-
 
 # ---------------------------------------------------------------------------
 # Revision identifiers
 # ---------------------------------------------------------------------------
 
 revision: str = "b1a2c3d4e5f6"
-down_revision: Union[str, Sequence[str], None] = "663278400431"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "663278400431"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -50,7 +49,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def _assert_empty(conn: Connection, table: str) -> None:
-    result = conn.execute(sa.text(f"SELECT COUNT(*) FROM {table}"))  # noqa: S608
+    result = conn.execute(sa.text(f"SELECT COUNT(*) FROM {table}"))
     count = result.scalar()
     if count:
         raise RuntimeError(
@@ -136,9 +135,7 @@ def upgrade() -> None:
     )
 
     orphan_gens = conn.execute(
-        sa.text(
-            "SELECT COUNT(*) FROM memory_generations WHERE workspace_id IS NULL"
-        )
+        sa.text("SELECT COUNT(*) FROM memory_generations WHERE workspace_id IS NULL")
     ).scalar()
     if orphan_gens:
         raise RuntimeError(

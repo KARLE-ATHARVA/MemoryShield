@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.models import (
@@ -340,13 +340,19 @@ def test_candidate_restores_reviewed_evidence_without_activation(monkeypatch):
                     planner.build_candidate(ctx, job.id, reviewer)
                 assert job.candidate_generation_id is None
                 raise RuntimeError("rollback artifact")
-            approved_plan = job.plan
-            job.plan = {**approved_plan, "created_by": "tampered"}
-            db.flush()
-            with pytest.raises(RecoveryPlanningError, match="does not match"):
-                planner.build_candidate(ctx, job.id, reviewer)
-            job.plan = approved_plan
-            db.flush()
+                approved_plan = dict(job.plan)
+
+                with (
+                    pytest.raises(
+                        IntegrityError, match="Approved recovery plan is immutable"
+                    ),
+                    db.begin_nested(),
+                ):
+                    job.plan = {**approved_plan, "created_by": "tampered"}
+                    db.flush()
+
+                db.refresh(job)
+                assert job.plan == approved_plan
             other_ctx = gateway.get_or_create_workspace(f"artifact-other-{uuid4()}")
             db.add(
                 MemoryArtifact(
