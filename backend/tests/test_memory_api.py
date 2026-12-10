@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from app.api.memory import get_db
+from app.api.memory import get_agent_db, get_db
 from app.database.models import Source
 from app.main import app
 from app.memory.gateway import MemoryGateway
@@ -54,6 +54,10 @@ def api_env(monkeypatch):
         ) as session:
             yield session
 
+    # The production memory routes require an independently authenticated
+    # restricted login. This fixture substitutes only its transaction-scoped
+    # isolated test session; production code has no administrative fallback.
+    app.dependency_overrides[get_agent_db] = override_db
     app.dependency_overrides[get_db] = override_db
 
     try:

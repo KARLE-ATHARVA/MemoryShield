@@ -11,7 +11,12 @@ from sqlalchemy.orm import Session
 
 from app.api.investigations import authenticate_reviewer
 from app.api.memory import _resolve_workspace, authorized_workspace, get_db
-from app.database.models import GenerationClaimVersion, MemorySecurityAudit
+from app.database.models import (
+    GenerationClaimVersion,
+    MemorySecurityAudit,
+    RecoveryReport,
+    RecoveryVerificationRun,
+)
 from app.forensics.investigation import InvestigationError
 from app.memory.agent_auth import AgentPrincipal
 from app.memory.gateway import MemoryGateway
@@ -24,6 +29,11 @@ from app.recovery.planning import (
     RecoveryPlanner,
     RecoveryPlanningError,
     RecoveryStaleError,
+)
+from app.recovery.verification import (
+    RecoveryActivationError,
+    RecoveryVerificationError,
+    RecoveryVerificationService,
 )
 
 router = APIRouter(prefix="/api/recovery", tags=["Recovery"])
@@ -235,3 +245,102 @@ def ledger(
             for item in events
         ],
     }
+
+
+@router.post("/plans/{job_id}/verify")
+def verify_candidate(
+    job_id: str,
+    workspace_key: str,
+    principal: Annotated[AgentPrincipal, Depends(authenticate_reviewer)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    ctx, actor = _context(principal, workspace_key, db)
+    try:
+        run = RecoveryVerificationService(db).verify(ctx, job_id, actor)
+        db.commit()
+        return {
+            "verification_id": run.id,
+            "decision": run.decision,
+            "results": run.results,
+        }
+    except (RecoveryVerificationError, AuthorizationDeniedError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/plans/{job_id}/verification")
+def verification(
+    job_id: str,
+    workspace_key: str,
+    principal: Annotated[AgentPrincipal, Depends(authenticate_reviewer)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    ctx, _actor = _context(principal, workspace_key, db)
+    run = db.scalar(
+        select(RecoveryVerificationRun)
+        .where(
+            RecoveryVerificationRun.recovery_job_id == job_id,
+            RecoveryVerificationRun.workspace_id == ctx.workspace_id,
+        )
+        .order_by(RecoveryVerificationRun.created_at.desc())
+    )
+    if run is None:
+        raise HTTPException(status_code=404, detail="Verification not found.")
+    return {
+        "verification_id": run.id,
+        "decision": run.decision,
+        "results": run.results,
+        "fingerprint": run.input_fingerprint,
+    }
+
+
+class ActivationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_key: str = Field(min_length=1, max_length=100)
+    verification_id: str = Field(min_length=1, max_length=36)
+
+
+@router.post("/plans/{job_id}/activate")
+def activate_verified_candidate(
+    job_id: str,
+    request: ActivationRequest,
+    principal: Annotated[AgentPrincipal, Depends(authenticate_reviewer)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    ctx, actor = _context(principal, request.workspace_key, db)
+    try:
+        ws = RecoveryVerificationService(db).activate(
+            ctx, job_id, request.verification_id, actor
+        )
+        db.commit()
+        return {
+            "job_id": job_id,
+            "active_generation_id": ws.active_generation_id,
+            "revision": ws.revision,
+        }
+    except (
+        RecoveryActivationError,
+        RecoveryVerificationError,
+        AuthorizationDeniedError,
+    ) as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/plans/{job_id}/report")
+def report(
+    job_id: str,
+    workspace_key: str,
+    principal: Annotated[AgentPrincipal, Depends(authenticate_reviewer)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    ctx, _actor = _context(principal, workspace_key, db)
+    item = db.scalar(
+        select(RecoveryReport).where(
+            RecoveryReport.recovery_job_id == job_id,
+            RecoveryReport.workspace_id == ctx.workspace_id,
+        )
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Recovery report not found.")
+    return item.report

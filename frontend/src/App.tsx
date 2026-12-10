@@ -1,122 +1,275 @@
 import { useEffect, useState } from 'react'
 import {
   ShieldCheck,
+  LayoutDashboard,
+  Bot,
   Database,
+  GitFork,
+  Layers,
+  Play,
+  ArrowRight,
   Activity,
-  GitBranch,
+  ScanLine,
+  Check,
+  FileText,
+  Fingerprint,
+  Network,
+  ChevronRight,
+  Radio,
 } from 'lucide-react'
+import c from './case.json'
+import './App.css'
+import { caseStatus } from './status'
+import {
+  Diff,
+  Graph,
+  Replay,
+  Authorization,
+  Timeline,
+  Explorer,
+  Agent,
+  Activation,
+  Outcome,
+  Scene,
+} from './CaseViews'
+import LiveWorkspace from './LiveWorkspace'
 
-type ServiceState = 'checking' | 'connected' | 'unavailable'
-
-export default function App() {
-  const [backend, setBackend] = useState<ServiceState>('checking')
-  const [database, setDatabase] = useState<ServiceState>('checking')
-
-  useEffect(() => {
-    const check = async () => {
-      try {
-        const health = await fetch('http://127.0.0.1:8000/api/health')
-        setBackend(health.ok ? 'connected' : 'unavailable')
-      } catch {
-        setBackend('unavailable')
-      }
-
-      try {
-        const ready = await fetch('http://127.0.0.1:8000/api/ready')
-        setDatabase(ready.ok ? 'connected' : 'unavailable')
-      } catch {
-        setDatabase('unavailable')
-      }
-    }
-
-    void check()
-  }, [])
-
+const pages = [
+  'Overview',
+  'ProcurePilot',
+  'Memory explorer',
+  'Investigation',
+  'Recovery',
+  'Guided demo',
+  'Live workspace',
+]
+const icons = [LayoutDashboard, Bot, Database, GitFork, Layers, Play, Radio]
+const scenes = [
+  'Trusted baseline',
+  'Contaminated memory',
+  'Exposure trace',
+  'Investigation',
+  'Selective reconstruction',
+  'Behavioral replay',
+  'Signed authorization',
+  'Atomic recovery',
+  'Restored trust',
+]
+const go = (page: string, step = 0) => {
+  location.hash = encodeURIComponent(page) + '/' + step
+}
+const short = (id: string) => id.slice(0, 8)
+function HeroArt() {
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
-      <div className="mx-auto max-w-5xl px-6 py-12">
-        <header className="flex items-center gap-4">
-          <div className="rounded-xl bg-blue-500/15 p-3">
-            <ShieldCheck className="h-9 w-9 text-blue-400" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-bold">MemoryShield AI</h1>
-            <p className="text-slate-400">
-              AI Agent Memory Forensics & Verified Recovery
-            </p>
-          </div>
-        </header>
-
-        <section className="mt-12">
-          <p className="text-xs font-semibold uppercase tracking-widest text-blue-400">
-            Phase A — Foundation
-          </p>
-          <h2 className="mt-3 text-2xl font-semibold">
-            Development Environment
-          </h2>
-          <p className="mt-2 text-slate-400">
-            Initial system connectivity and engineering setup.
-          </p>
-        </section>
-
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
-          <StatusCard
-            icon={<Activity className="text-blue-400" />}
-            title="FastAPI Backend"
-            status={backend}
-          />
-          <StatusCard
-            icon={<Database className="text-blue-400" />}
-            title="PostgreSQL"
-            status={database}
-          />
-          <StatusCard
-            icon={<GitBranch className="text-blue-400" />}
-            title="Recovery Engine"
-            status="Not implemented"
-          />
-        </div>
-
-        <div className="mt-10 rounded-xl border border-slate-800 bg-slate-900 p-6">
-          <h3 className="text-lg font-semibold">Development Roadmap</h3>
-          <p className="mt-2 text-slate-400">
-            Foundation → Versioned Memory → AI Agent →
-            Provenance → Forensics → Selective Recovery →
-            Behavioral Verification
-          </p>
-        </div>
-
-        <footer className="mt-12 text-sm text-slate-500">
-          MemoryShield AI · IBM AI Builders Challenge 2026
-        </footer>
-      </div>
-    </main>
+    <svg className="heroart" viewBox="0 0 380 230" aria-hidden="true">
+      {Array.from({ length: 16 }, (_, i) => (
+        <path
+          key={i}
+          d="M190 28 270 63 261 129 Q249 171 190 199 Q131 171 119 129 L110 63Z"
+          transform={'translate(' + -i * 1.9 + ' ' + i * 2.2 + ')'}
+          fill={i === 0 ? '#252c51' : 'none'}
+          stroke={'hsl(' + (173 + i * 5) + ' 68% ' + (72 - i * 2) + '%)'}
+          strokeWidth={i === 0 ? 2 : 1}
+        />
+      ))}
+      <path
+        d="m156 111 20 18 42-44"
+        fill="none"
+        stroke="#abffef"
+        strokeWidth="5"
+      />
+    </svg>
   )
 }
-
-function StatusCard({
-  icon,
-  title,
-  status,
-}: {
-  icon: React.ReactNode
-  title: string
-  status: string
-}) {
-  const active = status === 'connected'
-
+export default function App() {
+  const [hash, set] = useState(location.hash)
+  useEffect(() => {
+    const f = () => {
+      set(location.hash)
+      window.scrollTo(0, 0)
+    }
+    addEventListener('hashchange', f)
+    return () => removeEventListener('hashchange', f)
+  }, [])
+  const [raw, s] = hash.slice(1).split('/')
+  const page = pages.find((p) => encodeURIComponent(p) === raw) ?? pages[0]
+  const step = Math.min(8, Math.max(0, parseInt(s) || 0))
+  if (page !== 'Live workspace' && caseStatus(c) !== 'Committed')
+    return (
+      <main>
+        <section>
+          <h1>Case unavailable</h1>
+          <p>{caseStatus(c)}</p>
+          <a href="#Live%20workspace/0">Open live workspace</a>
+        </section>
+      </main>
+    )
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-      <div className="flex items-center gap-3">
-        {icon}
-        <h3 className="font-medium">{title}</h3>
-      </div>
-      <p className={
-        'mt-5 text-sm font-medium ' +
-        (active ? 'text-green-400' : 'text-amber-400')
-      }>
-        {status}
-      </p>
+    <div className="shell">
+      <aside>
+        <div className="brand">
+          <ShieldCheck /> MemoryShield <em>AI</em>
+        </div>
+        <small>WORKSPACE</small>
+        {pages.map((p, i) => {
+          const Icon = icons[i]
+          return (
+            <a
+              key={p}
+              aria-current={page === p ? 'page' : undefined}
+              className={page === p ? 'chosen' : ''}
+              href={'#' + encodeURIComponent(p) + '/0'}
+            >
+              <Icon size={17} />
+              {p}
+            </a>
+          )
+        })}
+        <div className="asidefoot">
+          <Fingerprint /> Synthetic evidence lab
+        </div>
+      </aside>
+      <main>
+        <header>
+          <span>
+            Console <ChevronRight size={14} /> {page}
+          </span>
+          <b className="badge">
+            <i /> {page === 'Live workspace' ? 'Live API' : 'Recorded case'}
+          </b>
+        </header>
+        <div className="content">
+          <small className="eyebrow">
+            {page === 'Live workspace'
+              ? 'AGENT ACCESS / RESTRICTED CONNECTION'
+              : 'PROCUREPILOT / CASE ' + short(c.job).toUpperCase()}
+          </small>
+          <h1>{page === 'Overview' ? 'Recovery command center' : page}</h1>
+          {page === 'Overview' ? (
+            <>
+              <div className="hero">
+                <div>
+                  <small>GUIDED INVESTIGATION</small>
+                  <h2>
+                    The poisoned
+                    <br />
+                    payment record<span>.</span>
+                  </h2>
+                  <p>
+                    Follow one supplier claim from exposure to verified
+                    recovery.
+                  </p>
+                  <button className="primary" onClick={() => go('Guided demo')}>
+                    <Play size={15} /> Launch guided demo
+                  </button>
+                </div>
+                <HeroArt />
+              </div>
+              <div className="sectionhead">
+                <h2>Recovery signals</h2>
+                <small>POSTGRESQL SNAPSHOT</small>
+              </div>
+              <div className="signals">
+                {[
+                  [Database, 'Memory generations', c.generations.length],
+                  [Network, 'Provenance links', c.edges.length],
+                  [ScanLine, 'Replay checks', c.tasks.length],
+                ].map(([I, title, num]) => {
+                  const Icon = I as typeof Activity
+                  return (
+                    <button
+                      key={String(title)}
+                      onClick={() =>
+                        go(
+                          title === 'Memory generations'
+                            ? 'Memory explorer'
+                            : title === 'Provenance links'
+                              ? 'Investigation'
+                              : 'Recovery',
+                        )
+                      }
+                    >
+                      <Icon />
+                      <strong>{String(num).padStart(2, '0')}</strong>
+                      <span>{String(title)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <section>
+                <div className="sectionhead">
+                  <h2>Selective repair</h2>
+                  <span className="badge">
+                    <Check size={13} /> {caseStatus(c)}
+                  </span>
+                </div>
+                <Diff />
+              </section>
+              <Timeline />
+            </>
+          ) : page === 'Guided demo' ? (
+            <>
+              <div className="stepper">
+                {scenes.map((v, i) => (
+                  <button
+                    title={v}
+                    aria-label={v}
+                    aria-current={step === i ? 'step' : undefined}
+                    className={i === step ? 'current' : ''}
+                    key={v}
+                    onClick={() => go(page, i)}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+              <small>SCENE {step + 1} OF 9</small>
+              <h2>{scenes[step]}</h2>
+              <Scene i={step} />
+              <footer>
+                <button disabled={!step} onClick={() => go(page, step - 1)}>
+                  Previous
+                </button>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    step === 8 ? go('Overview') : go(page, step + 1)
+                  }
+                >
+                  {step === 8 ? 'Finish demo' : 'Next scene'}{' '}
+                  <ArrowRight size={15} />
+                </button>
+              </footer>
+            </>
+          ) : page === 'Investigation' ? (
+            <Graph />
+          ) : page === 'ProcurePilot' ? (
+            <Agent />
+          ) : page === 'Memory explorer' ? (
+            <Explorer />
+          ) : page === 'Live workspace' ? (
+            <LiveWorkspace />
+          ) : (
+            <>
+              <Outcome />
+              <Activation />
+              <section>
+                <h2>Generation revision {c.revision}</h2>
+                <Diff />
+              </section>
+              <Replay />
+              <Authorization />
+              <Timeline />
+            </>
+          )}
+          {page !== 'Live workspace' && (
+            <div className="source">
+              <FileText size={14} /> Recorded synthetic case · {short(c.job)} ·
+              read-only playback
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   )
 }

@@ -27,3 +27,5 @@ dist/
 logs/
 tmp/
 evaluation/results/
+# Local Phase F restricted-agent credentials (generated only for memoryshield_test).
+backend/.phase_f_agent_credentials.json

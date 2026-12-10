@@ -477,3 +477,159 @@ class MemorySecurityAudit(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
+
+
+# Phase F records are append-only evidence.  A successful result is not a
+# client supplied flag: it is bound to the exact candidate and its inputs.
+class RecoveryVerificationRun(Base):
+    __tablename__ = "recovery_verification_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("memory_workspaces.id"), nullable=False
+    )
+    recovery_job_id: Mapped[str] = mapped_column(
+        ForeignKey("recovery_jobs.id"), nullable=False
+    )
+    candidate_generation_id: Mapped[str] = mapped_column(
+        ForeignKey("memory_generations.id"), nullable=False
+    )
+    baseline_generation_id: Mapped[str | None] = mapped_column(
+        String(36), nullable=True
+    )
+    workspace_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    input_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    decision: Mapped[str] = mapped_column(String(30), nullable=False)
+    results: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "decision IN ('pending', 'running', 'passed', 'failed', 'stale', 'insufficient_evidence')",
+            name="ck_recovery_verification_decision",
+        ),
+        Index(
+            "ix_recovery_verification_candidate",
+            "candidate_generation_id",
+            "created_at",
+        ),
+        Index("ix_recovery_verification_job", "recovery_job_id", "created_at"),
+    )
+
+
+class RecoveryReport(Base):
+    __tablename__ = "recovery_reports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("memory_workspaces.id"), nullable=False
+    )
+    recovery_job_id: Mapped[str] = mapped_column(
+        ForeignKey("recovery_jobs.id"), nullable=False, unique=True
+    )
+    verification_id: Mapped[str | None] = mapped_column(
+        ForeignKey("recovery_verification_runs.id"), nullable=True
+    )
+    disposition: Mapped[str] = mapped_column(String(40), nullable=False)
+    report: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+    activated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class RecoveryReplayFixture(Base):
+    """Recorded task and independently reviewed replay expectations."""
+
+    __tablename__ = "recovery_replay_fixtures"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("memory_workspaces.id"), nullable=False
+    )
+    recovery_job_id: Mapped[str] = mapped_column(
+        ForeignKey("recovery_jobs.id"), nullable=False
+    )
+    original_retrieval_id: Mapped[str] = mapped_column(
+        ForeignKey("retrieval_events.id"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    task_filters: Mapped[dict] = mapped_column(JSON, nullable=False)
+    expected: Mapped[dict] = mapped_column(JSON, nullable=False)
+    review_evidence: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('impacted', 'benign')",
+            name="ck_recovery_replay_fixture_kind",
+        ),
+        UniqueConstraint(
+            "recovery_job_id",
+            "original_retrieval_id",
+            "kind",
+            name="uq_recovery_replay_fixture_task",
+        ),
+        Index(
+            "ix_recovery_replay_fixture_job",
+            "recovery_job_id",
+            "kind",
+        ),
+    )
+
+
+class RecoveryReplayResult(Base):
+    """Observed execution of a replay fixture against a candidate generation."""
+
+    __tablename__ = "recovery_replay_results"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("memory_workspaces.id"), nullable=False
+    )
+    fixture_id: Mapped[str] = mapped_column(
+        ForeignKey("recovery_replay_fixtures.id"), nullable=False
+    )
+    verification_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("recovery_verification_runs.id"), nullable=True
+    )
+    candidate_generation_id: Mapped[str] = mapped_column(
+        ForeignKey("memory_generations.id"), nullable=False
+    )
+    candidate_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    fixture_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    outcome: Mapped[str] = mapped_column(String(30), nullable=False)
+    answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    retrieved_version_ids: Mapped[list] = mapped_column(JSON, nullable=False)
+    assertions: Mapped[dict] = mapped_column(JSON, nullable=False)
+    model_used: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "outcome IN ('passed', 'failed', 'insufficient_evidence')",
+            name="ck_recovery_replay_result_outcome",
+        ),
+        Index(
+            "ix_recovery_replay_result_fixture",
+            "fixture_id",
+            "created_at",
+        ),
+        Index(
+            "ix_recovery_replay_result_verification",
+            "verification_run_id",
+        ),
+    )

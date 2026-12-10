@@ -154,6 +154,24 @@ class ProcurePilotAgent:
             )
         return "\n".join(lines)
 
+    def answer_from_snapshot(
+        self,
+        question: str,
+        memories: tuple,
+    ) -> str:
+        """Execute ProcurePilot inference against an explicit memory snapshot.
+
+        This method does not retrieve active memory, create retrieval events,
+        record decisions, modify generations, or commit database changes.
+
+        The caller must independently authorize and validate the snapshot.
+        """
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("A non-empty question is required.")
+
+        memory_context = self._format_memory(memories)
+        return self._generate_answer(question, memory_context)
+
     def _generate_answer(self, question: str, memory_context: str) -> str:
         system = AGENT_SYSTEM_PROMPT.format(memory_context=memory_context)
         messages = [

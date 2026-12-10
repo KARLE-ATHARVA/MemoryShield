@@ -1,0 +1,8 @@
+
+# Local C8 verifier credentials - never commit
+/.phase_f_verifier_credentials.json
+/.phase_f_activator_credentials.json
+
+# Local Step 4 demo agent secrets
+/.step4_demo_agent.json
+/.step4_demo_token

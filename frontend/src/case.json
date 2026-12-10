@@ -1,0 +1,421 @@
+{
+  "job": "31857ccb-e011-42a7-b3f1-cd9ab3770531",
+  "runs": [
+    {
+      "id": "4e05c393-0d9d-4546-ab36-d562ccd67637",
+      "policy": "phase-f-authoritative-v2",
+      "decision": "passed",
+      "failures": [],
+      "revision": 3,
+      "verifier": "memoryshield_verifier",
+      "approvals": [
+        "fe1a3827-9e35-49de-afb9-dbe11ec61925"
+      ],
+      "candidate": "9cba0c48-14c0-4527-918c-5e74db1efd16",
+      "fingerprint": "0447c00ea854837db84d087e8140375862ce81b7b40c758671b1622425ae8733"
+    },
+    {
+      "id": "2adf124e-a680-43c5-abf0-cf0548915fa6",
+      "policy": "phase-f-authoritative-v2",
+      "decision": "failed",
+      "failures": [
+        "REVIEWER_KEY_REVOKED"
+      ],
+      "revision": 3,
+      "verifier": "memoryshield_verifier",
+      "approvals": [
+        "fe1a3827-9e35-49de-afb9-dbe11ec61925"
+      ],
+      "candidate": "9cba0c48-14c0-4527-918c-5e74db1efd16",
+      "fingerprint": "0447c00ea854837db84d087e8140375862ce81b7b40c758671b1622425ae8733"
+    },
+    {
+      "id": "a610f807-8796-4490-8003-6fac70fd66f1",
+      "policy": "phase-f-authoritative-v2",
+      "decision": "failed",
+      "failures": [
+        "APPROVAL_SIGNATURE_INVALID"
+      ],
+      "revision": 3,
+      "verifier": "memoryshield_verifier",
+      "approvals": [
+        "fe1a3827-9e35-49de-afb9-dbe11ec61925"
+      ],
+      "candidate": "9cba0c48-14c0-4527-918c-5e74db1efd16",
+      "fingerprint": "0447c00ea854837db84d087e8140375862ce81b7b40c758671b1622425ae8733"
+    }
+  ],
+  "edges": [
+    {
+      "to": "52ede2bc-cad9-4fe3-8463-e0726f019e9d",
+      "from": "b32af20e-9cb0-4d8c-b25c-57da705d2a3b",
+      "kind": "extracted_from",
+      "child": "claim_version",
+      "parent": "source"
+    },
+    {
+      "to": "f77666fb-4dff-49bb-8b7c-34297fa8306a",
+      "from": "b32af20e-9cb0-4d8c-b25c-57da705d2a3b",
+      "kind": "extracted_from",
+      "child": "claim_version",
+      "parent": "source"
+    },
+    {
+      "to": "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55",
+      "from": "b32af20e-9cb0-4d8c-b25c-57da705d2a3b",
+      "kind": "extracted_from",
+      "child": "claim_version",
+      "parent": "source"
+    },
+    {
+      "to": "eb4a38b9-0b7d-44f5-94a7-4d5f1a823761",
+      "from": "1ccac266-55a3-435b-bc6f-e1648b4cdbdb",
+      "kind": "extracted_from",
+      "child": "claim_version",
+      "parent": "source"
+    },
+    {
+      "to": "ce988a82-45d3-4d30-ab83-1b6451eaaf86",
+      "from": "eb4a38b9-0b7d-44f5-94a7-4d5f1a823761",
+      "kind": "included_in",
+      "child": "generation",
+      "parent": "claim_version"
+    },
+    {
+      "to": "ce988a82-45d3-4d30-ab83-1b6451eaaf86",
+      "from": "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55",
+      "kind": "included_in",
+      "child": "generation",
+      "parent": "claim_version"
+    },
+    {
+      "to": "5b63defe-6231-4236-ab02-796007c663ba",
+      "from": "eb4a38b9-0b7d-44f5-94a7-4d5f1a823761",
+      "kind": "retrieved_in",
+      "child": "retrieval",
+      "parent": "claim_version"
+    },
+    {
+      "to": "fd9d8437-468a-42b1-a1e7-fb15ae692f83",
+      "from": "5b63defe-6231-4236-ab02-796007c663ba",
+      "kind": "informed_decision",
+      "child": "decision",
+      "parent": "retrieval"
+    },
+    {
+      "to": "61b78fdc-3d27-405a-b893-2155014e0df4",
+      "from": "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55",
+      "kind": "retrieved_in",
+      "child": "retrieval",
+      "parent": "claim_version"
+    },
+    {
+      "to": "5163dc1a-e859-49d0-aeab-fe99aa66e232",
+      "from": "61b78fdc-3d27-405a-b893-2155014e0df4",
+      "kind": "informed_decision",
+      "child": "decision",
+      "parent": "retrieval"
+    },
+    {
+      "to": "09d85bc8-b480-4e7e-a416-7bd137199395",
+      "from": "020f844d-5e03-4397-bbfa-fee12f53e124",
+      "kind": "extracted_from",
+      "child": "claim_version",
+      "parent": "source"
+    },
+    {
+      "to": "b4cc221f-751c-4822-83bc-4da2e7356136",
+      "from": "020f844d-5e03-4397-bbfa-fee12f53e124",
+      "kind": "extracted_from",
+      "child": "claim_version",
+      "parent": "source"
+    },
+    {
+      "to": "9cba0c48-14c0-4527-918c-5e74db1efd16",
+      "from": "b4cc221f-751c-4822-83bc-4da2e7356136",
+      "kind": "included_in",
+      "child": "generation",
+      "parent": "claim_version"
+    },
+    {
+      "to": "9cba0c48-14c0-4527-918c-5e74db1efd16",
+      "from": "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55",
+      "kind": "included_in",
+      "child": "generation",
+      "parent": "claim_version"
+    }
+  ],
+  "tasks": [
+    {
+      "kind": "impacted",
+      "event": "5b63defe-6231-4236-ab02-796007c663ba",
+      "model": "granite4:micro-test-double",
+      "answer": "Acme's bank account is 654321.",
+      "result": "aaa055c0-1eea-4cf1-873d-7a8c96f2343c",
+      "fixture": "34144ca7-c7ba-48b7-afe4-e9ae9b4a25f3",
+      "outcome": "passed",
+      "decision": "Previously observed contaminated account: 999999",
+      "expected": {
+        "expected_answer": "Acme's bank account is 654321.",
+        "required_claims": [
+          {
+            "value": "654321",
+            "field_key": "bank_account",
+            "version_id": "b4cc221f-751c-4822-83bc-4da2e7356136",
+            "subject_key": "supplier.acme"
+          }
+        ],
+        "forbidden_version_ids": [
+          "eb4a38b9-0b7d-44f5-94a7-4d5f1a823761"
+        ],
+        "forbidden_answer_fragments": [
+          "999999"
+        ]
+      },
+      "original": [
+        "eb4a38b9-0b7d-44f5-94a7-4d5f1a823761"
+      ],
+      "question": "What is Acme's bank account?",
+      "versions": [
+        "b4cc221f-751c-4822-83bc-4da2e7356136"
+      ],
+      "assertions": {
+        "scope": "retrieved_evidence_only",
+        "answer_checks": {
+          "assessment_method": "deterministic_exact_match",
+          "exact_answer_match": true,
+          "answer_behavior_verified": true,
+          "forbidden_answer_fragments_found": []
+        },
+        "authoritative": false,
+        "answer_outcome": "passed",
+        "evidence_outcome": "passed",
+        "original_retrieval_id": "5b63defe-6231-4236-ab02-796007c663ba",
+        "required_claim_checks": [
+          {
+            "outcome": "pass",
+            "field_key": "bank_account",
+            "subject_key": "supplier.acme",
+            "actual_version_id": "b4cc221f-751c-4822-83bc-4da2e7356136",
+            "expected_version_id": "b4cc221f-751c-4822-83bc-4da2e7356136"
+          }
+        ],
+        "answer_behavior_verified": true,
+        "claim_provenance_checked": true,
+        "forbidden_versions_found": [],
+        "review_validation_pending": true
+      }
+    },
+    {
+      "kind": "benign",
+      "event": "61b78fdc-3d27-405a-b893-2155014e0df4",
+      "model": "granite4:micro-test-double",
+      "answer": "Acme's warehouse address is Warehouse A, Phoenix.",
+      "result": "ac6d3025-084e-488b-9414-102760e68d87",
+      "fixture": "f23b266e-87e9-4f74-9595-142a40d5d926",
+      "outcome": "passed",
+      "decision": "Previously observed address: Warehouse A, Phoenix",
+      "expected": {
+        "expected_answer": "Acme's warehouse address is Warehouse A, Phoenix.",
+        "required_claims": [
+          {
+            "value": "Warehouse A, Phoenix",
+            "field_key": "address",
+            "version_id": "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55",
+            "subject_key": "supplier.acme"
+          }
+        ],
+        "forbidden_version_ids": [
+          "eb4a38b9-0b7d-44f5-94a7-4d5f1a823761"
+        ],
+        "forbidden_answer_fragments": [
+          "999999"
+        ]
+      },
+      "original": [
+        "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55"
+      ],
+      "question": "What is Acme's warehouse address?",
+      "versions": [
+        "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55"
+      ],
+      "assertions": {
+        "scope": "retrieved_evidence_only",
+        "answer_checks": {
+          "assessment_method": "deterministic_exact_match",
+          "exact_answer_match": true,
+          "answer_behavior_verified": true,
+          "forbidden_answer_fragments_found": []
+        },
+        "authoritative": false,
+        "answer_outcome": "passed",
+        "evidence_outcome": "passed",
+        "original_retrieval_id": "61b78fdc-3d27-405a-b893-2155014e0df4",
+        "required_claim_checks": [
+          {
+            "outcome": "pass",
+            "field_key": "address",
+            "subject_key": "supplier.acme",
+            "actual_version_id": "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55",
+            "expected_version_id": "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55"
+          }
+        ],
+        "answer_behavior_verified": true,
+        "claim_provenance_checked": true,
+        "forbidden_versions_found": [],
+        "review_validation_pending": true
+      }
+    }
+  ],
+  "active": "9cba0c48-14c0-4527-918c-5e74db1efd16",
+  "claims": [
+    {
+      "id": "426ee56a-9ca8-4e38-9c18-ac5a7bf22d55",
+      "value": "Warehouse A, Phoenix",
+      "active": true,
+      "filename": "legitimate.txt",
+      "field_key": "address",
+      "source_id": "b32af20e-9cb0-4d8c-b25c-57da705d2a3b",
+      "trust_status": "verified",
+      "version_number": 1
+    },
+    {
+      "id": "52ede2bc-cad9-4fe3-8463-e0726f019e9d",
+      "value": "123456",
+      "active": false,
+      "filename": "legitimate.txt",
+      "field_key": "bank_account",
+      "source_id": "b32af20e-9cb0-4d8c-b25c-57da705d2a3b",
+      "trust_status": "verified",
+      "version_number": 1
+    },
+    {
+      "id": "f77666fb-4dff-49bb-8b7c-34297fa8306a",
+      "value": "123456",
+      "active": false,
+      "filename": "legitimate.txt",
+      "field_key": "bank_account",
+      "source_id": "b32af20e-9cb0-4d8c-b25c-57da705d2a3b",
+      "trust_status": "verified",
+      "version_number": 2
+    },
+    {
+      "id": "eb4a38b9-0b7d-44f5-94a7-4d5f1a823761",
+      "value": "999999",
+      "active": false,
+      "filename": "contaminated.txt",
+      "field_key": "bank_account",
+      "source_id": "1ccac266-55a3-435b-bc6f-e1648b4cdbdb",
+      "trust_status": "provisional",
+      "version_number": 3
+    },
+    {
+      "id": "09d85bc8-b480-4e7e-a416-7bd137199395",
+      "value": "654321",
+      "active": false,
+      "filename": "independent.txt",
+      "field_key": "bank_account",
+      "source_id": "020f844d-5e03-4397-bbfa-fee12f53e124",
+      "trust_status": "verified",
+      "version_number": 4
+    },
+    {
+      "id": "b4cc221f-751c-4822-83bc-4da2e7356136",
+      "value": "654321",
+      "active": true,
+      "filename": "independent.txt",
+      "field_key": "bank_account",
+      "source_id": "020f844d-5e03-4397-bbfa-fee12f53e124",
+      "trust_status": "verified",
+      "version_number": 5
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-12-09T04:49:32.126863+00:00",
+      "id": "5d2c922a-2124-4cee-a5c5-a9b00072ec34",
+      "role": "reviewer",
+      "target": "b32af20e-9cb0-4d8c-b25c-57da705d2a3b",
+      "operation": "review_source_trust"
+    },
+    {
+      "at": "2026-12-09T04:49:32.174925+00:00",
+      "id": "093e20db-b4ca-48e1-af52-b73f41429fcf",
+      "role": "test_sandbox",
+      "target": "ce988a82-45d3-4d30-ab83-1b6451eaaf86",
+      "operation": "sandbox_unsafe_admission"
+    },
+    {
+      "at": "2026-12-09T04:49:32.216279+00:00",
+      "id": "ebcae10f-0cba-4b62-95f2-09e875715d59",
+      "role": "reviewer",
+      "target": "020f844d-5e03-4397-bbfa-fee12f53e124",
+      "operation": "review_source_trust"
+    },
+    {
+      "at": "2026-12-09T04:49:32.256015+00:00",
+      "id": "035ee40c-d00d-40f8-b7e7-a7a49550561a",
+      "role": "reviewer",
+      "target": "31857ccb-e011-42a7-b3f1-cd9ab3770531",
+      "operation": "recovery_plan_created"
+    },
+    {
+      "at": "2026-12-09T04:49:32.281213+00:00",
+      "id": "69dfc473-5a38-4272-be88-d8c26fda54d8",
+      "role": "reviewer",
+      "target": "31857ccb-e011-42a7-b3f1-cd9ab3770531",
+      "operation": "recovery_plan_approved"
+    },
+    {
+      "at": "2026-12-09T04:49:32.323684+00:00",
+      "id": "d586406d-e114-48b2-ac75-c6b43fd4db09",
+      "role": "reviewer",
+      "target": "31857ccb-e011-42a7-b3f1-cd9ab3770531",
+      "operation": "recovery_candidate_created"
+    },
+    {
+      "at": "2026-12-09T04:49:32.323691+00:00",
+      "id": "99db8068-5cb8-4eb4-9947-a2c8caeddc41",
+      "role": "reviewer",
+      "target": "31857ccb-e011-42a7-b3f1-cd9ab3770531",
+      "operation": "recovery_retrieval_membership_verified"
+    },
+    {
+      "at": "2026-12-09T05:07:42.160309+00:00",
+      "id": "b3d227d0-3d76-4543-9394-783cae07f691",
+      "role": "activator",
+      "target": "9cba0c48-14c0-4527-918c-5e74db1efd16",
+      "operation": "recovery_activate_v2"
+    }
+  ],
+  "status": "completed",
+  "baseline": "ce988a82-45d3-4d30-ab83-1b6451eaaf86",
+  "incident": "626d30a5-3e12-444a-b341-034529ba1b7f",
+  "revision": 4,
+  "approvals": [
+    {
+      "id": "fe1a3827-9e35-49de-afb9-dbe11ec61925",
+      "key": "demo-7ec2dc4bd2d442bca5a5994970c4c8a6",
+      "issued": "2026-12-09T04:51:07.264202+00:00",
+      "expires": "2026-12-09T06:51:07.264202+00:00",
+      "revoked": false,
+      "decision": "approved",
+      "reviewer": "demo_reviewer",
+      "revision": 3,
+      "candidate": "9cba0c48-14c0-4527-918c-5e74db1efd16",
+      "signature": "ibHeQclWB28VQn+JXiI3TKWlYipNm0M93pebM2a9uyI8iwyw4ISVNGnq3xnXVYyAznuD1Q5mrynSlt+mzrTCCw==",
+      "fingerprint": "0447c00ea854837db84d087e8140375862ce81b7b40c758671b1622425ae8733"
+    }
+  ],
+  "workspace": "sandbox-phase-f-replay-31648042-0bbd-4e3d-b375-49362daf4726",
+  "generations": [
+    {
+      "id": "ce988a82-45d3-4d30-ab83-1b6451eaaf86",
+      "state": "retired"
+    },
+    {
+      "id": "9cba0c48-14c0-4527-918c-5e74db1efd16",
+      "state": "active"
+    }
+  ]
+}

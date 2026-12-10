@@ -376,7 +376,7 @@ def test_candidate_restores_reviewed_evidence_without_activation(monkeypatch):
                     ctx, candidate.id, TrustLevel.VERIFIED, authorized_approval=True
                 )
             with (
-                pytest.raises(DBAPIError, match="generation is frozen"),
+                pytest.raises(DBAPIError, match="Recovery candidate state is frozen"),
                 db.begin_nested(),
             ):
                 db.execute(

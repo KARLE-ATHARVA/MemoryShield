@@ -410,12 +410,12 @@ class MemoryGateway:
         ):
             raise ValueError("Invalid field filter.")
 
-        # Shared workspace lock coordinates with gateway activation
-        # and quarantine, which obtain exclusive workspace locks.
+        # Ordinary agent retrieval is read-only on the workspace row.
+        # FOR SHARE would require UPDATE privilege in PostgreSQL, which
+        # restricted agent database identities must not receive.
         ws = self._session.scalar(
             select(MemoryWorkspace)
             .where(MemoryWorkspace.id == ctx.workspace_id)
-            .with_for_update(read=True)
             .execution_options(populate_existing=True)
         )
 
@@ -523,9 +523,8 @@ class MemoryGateway:
         if not isinstance(query, str) or not query.strip() or len(query) > 4096:
             raise ValueError("Invalid retrieval query.")
 
-        # This method locks the workspace in get_active_versions().
-        # Gateway activation/quarantine must follow the same
-        # workspace-first locking discipline.
+        # Normal retrieval does not acquire a workspace row lock.
+        # Privileged activation/quarantine retain their exclusive locks.
         versions = self.get_active_versions(
             ctx,
             subject_key=subject_key,
@@ -619,7 +618,6 @@ class MemoryGateway:
         ws = self._session.scalar(
             select(MemoryWorkspace)
             .where(MemoryWorkspace.id == ctx.workspace_id)
-            .with_for_update(read=True)
             .execution_options(populate_existing=True)
         )
 

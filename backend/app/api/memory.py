@@ -21,6 +21,7 @@ from app.database.models import (
     MemoryWorkspace,
     RetrievalEvent,
 )
+from app.database.phase_f_connections import PhaseFConnectionError, agent_session
 from app.database.session import SessionLocal
 from app.memory.agent_auth import (
     AgentAuthenticationError,
@@ -70,6 +71,19 @@ def authenticate_agent(
         ) from exc
 
 
+def get_agent_db(
+    principal: Annotated[AgentPrincipal, Depends(authenticate_agent)],
+):
+    """Open only the authenticated agent's dedicated restricted login."""
+    try:
+        with agent_session(principal.agent_id) as session:
+            yield session
+    except PhaseFConnectionError as exc:
+        raise HTTPException(
+            status_code=503, detail="Agent database unavailable."
+        ) from exc
+
+
 def authorized_workspace(
     principal: AgentPrincipal,
     workspace_key: str,
@@ -112,7 +126,7 @@ class DecisionRequest(BaseModel):
 def retrieve_memory(
     request: RetrieveRequest,
     principal: Annotated[AgentPrincipal, Depends(authenticate_agent)],
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[Session, Depends(get_agent_db)],
 ):
     authorized_workspace(principal, request.workspace_key)
 
@@ -155,7 +169,7 @@ def retrieve_memory(
 def record_decision(
     request: DecisionRequest,
     principal: Annotated[AgentPrincipal, Depends(authenticate_agent)],
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[Session, Depends(get_agent_db)],
 ):
     authorized_workspace(principal, request.workspace_key)
 
@@ -191,7 +205,7 @@ def record_decision(
 def get_active_generation(
     workspace_key: str,
     principal: Annotated[AgentPrincipal, Depends(authenticate_agent)],
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[Session, Depends(get_agent_db)],
 ):
     authorized_workspace(principal, workspace_key)
 
@@ -231,7 +245,7 @@ def get_retrieval_metadata(
     retrieval_id: str,
     workspace_key: str,
     principal: Annotated[AgentPrincipal, Depends(authenticate_agent)],
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[Session, Depends(get_agent_db)],
 ):
     authorized_workspace(principal, workspace_key)
 
