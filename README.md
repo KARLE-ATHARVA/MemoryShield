@@ -113,6 +113,10 @@ Run the tests against a separate test database. See [PHASE_F.md](PHASE_F.md) for
 | [`submission/screenshots`](submission/screenshots) | Screenshots of the demo console |
 | [`submission/test-results`](submission/test-results) | Frontend test output |
 
+## Certificates
+
+Both team members completed IBM SkillsBuild's *How IBM Bob and AI Tools Are Changing the Way Solutions Are Built*. See [certificates/](certificates/).
+
 ## Team
 
 | Name | Role |
