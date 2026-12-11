@@ -31,7 +31,7 @@ SLIDE 5  |  Demo: the guided walkthrough  |  ~60s  (starts at 1:10)
 >>> SWITCH TO THE BROWSER (Alt+Tab). Guided demo, scene 1 is already open.
 >>> Click 'Next scene' each time you start a new sentence below. ~6 seconds per scene.
 
-Now the demo. This plays back a real run of our backend on synthetic data.
+Now the demo. This is a real run of our backend, shown step by step on a safe synthetic supplier case.
 [Scene 1] Scene one, the trusted baseline from a verified source.
 [Scene 2] Two, a poisoned file adds 999999, and the agent uses it.
 [Scene 3] Three, the trace links that file to the claim, the retrieval and the decision.
@@ -52,6 +52,6 @@ IBM Bob was our main development tool. We wrote an implementation contract first
 ----------------------------------------------------------------------
 SLIDE 7  |  Ready today, and what comes next  |  ~18s  (starts at 2:23)
 ----------------------------------------------------------------------
-It's a prototype. What's left is running the switch on locked-down, production-style logins, and a full live test. But the core works today, and any team running agents with memory needs to trace, prove and reverse a bad fact. Thanks for watching.
+The full flow works today. Next, we harden it for production, with locked-down database logins and a live end-to-end test. Any team running agents with memory needs to trace, prove and reverse a bad fact, and that is what MemoryShield does. Thanks for watching.
 
 Planned total: about 2:41

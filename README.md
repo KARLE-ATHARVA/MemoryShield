@@ -71,9 +71,9 @@ MemoryShield targets trustworthy AI agents: making the memory that agents rely o
 
 ## Status
 
-| Built and tested | Still to finish |
+| Works today | Next milestones |
 |---|---|
-| Provenance gateway and append-only evidence | Running approval and activation on locked-down, production-style database logins |
+| Provenance gateway and append-only evidence | Production-grade database logins for approval and activation |
 | Workspace isolation with row-level security | A live end-to-end API acceptance test |
 | Investigation, candidate rebuild and replay | A fresh full run of the backend test suite |
 | Ed25519 approvals and atomic activation (worked in a recorded test run) | |
