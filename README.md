@@ -66,8 +66,7 @@ IBM Bob was our primary development tool (see the [implementation contract](docs
 
 ## Selected challenge theme
 
-<!-- Replace this line with the exact challenge name you selected on BeMyApp. -->
-MemoryShield targets trustworthy AI agents: making the memory that agents rely on traceable, verifiable and recoverable.
+**Wildcard Challenge.** As AI agents take on real work, such as approving supplier payments, the memory they rely on has to be traceable, verifiable and recoverable. MemoryShield makes that possible.
 
 ## Status
 

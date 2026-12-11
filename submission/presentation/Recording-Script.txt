@@ -52,6 +52,6 @@ IBM Bob was our main development tool. We wrote an implementation contract first
 ----------------------------------------------------------------------
 SLIDE 7  |  Ready today, and what comes next  |  ~18s  (starts at 2:23)
 ----------------------------------------------------------------------
-The full flow works today. Next, we harden it for production, with locked-down database logins and a live end-to-end test. Any team running agents with memory needs to trace, prove and reverse a bad fact, and that is what MemoryShield does. Thanks for watching.
+The full flow works today. Next, we harden it for production, with locked-down database logins and a live end-to-end test. As agents take on more real work, teams need to trace, prove and reverse a bad fact. That is MemoryShield. Thanks for watching.
 
 Planned total: about 2:41
