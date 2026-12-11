@@ -1,0 +1,22 @@
+
+> frontend@0.0.0 test
+> node --test tests/contracts.mjs
+
+✔ export links replay, verification and atomic activation (1.6763ms)
+✔ incomplete workspace (0.1989ms)
+✔ incomplete job (0.1168ms)
+✔ incomplete tasks (0.1043ms)
+✔ incomplete runs (0.137ms)
+✔ incomplete events (0.106ms)
+✔ revocation and expiry remain visible after historical activation (0.3066ms)
+✔ generation read is workspace scoped and uncached (36.2922ms)
+✔ malformed and cross-workspace responses are rejected (2.0634ms)
+✔ service failure stays visible (0.8363ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 283.4901

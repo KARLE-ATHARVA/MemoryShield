@@ -1,0 +1,47 @@
+MEMORYSHIELD AI - RECORDING SCRIPT (target 2:45, hard limit 3:00)
+==================================================================
+Tips: speak at a relaxed pace, pause 1 second when you change slides,
+and say the numbers slowly (nine-nine-nine-nine-nine-nine, six-five-four-three-two-one).
+Record with PowerPoint: Slide Show > Record > Record from Beginning, then File > Export > Create a Video.
+
+------------------------------------------------------------------
+SLIDE 1  |  MemoryShield AI  |  ~12s  (starts at 0:00)
+------------------------------------------------------------------
+Hi, we're Naina and Atharva, and this is MemoryShield AI. When an agent's memory gets poisoned, most tools only say something looks wrong. We find the source and put it right, safely.
+
+------------------------------------------------------------------
+SLIDE 2  |  One poisoned record, one wrong payment  |  ~25s  (starts at 0:12)
+------------------------------------------------------------------
+Picture a procurement agent with a supplier's bank account on file. Someone slips in one fake record saying 999999, and the agent recommends paying the wrong account. The model did nothing wrong. Its memory did. OWASP lists memory poisoning as a top ten agent risk, and payment redirection fraud cost businesses 2.77 billion dollars in 2024.
+
+------------------------------------------------------------------
+SLIDE 3  |  Recovery, not just detection  |  ~20s  (starts at 0:37)
+------------------------------------------------------------------
+Detection is only step one. MemoryShield is built on one idea: every fact keeps its source, and every decision records exactly which fact versions it read. That lets us trace the poison, rebuild memory from verified evidence only, replay the agent to prove the fix, and switch only after a signed approval.
+
+------------------------------------------------------------------
+SLIDE 4  |  Demo: trace the poison, rebuild the memory  |  ~22s  (starts at 0:57)
+------------------------------------------------------------------
+Here's our recorded demo, on synthetic data. On the left, the trace: the poisoned file feeds a claim, then a retrieval, then a decision that said 999999. On the right, the rebuild: the poisoned value is left out, 654321 comes back from a verified source, and the address isn't touched.
+
+------------------------------------------------------------------
+SLIDE 5  |  Demo: prove the fix, then switch  |  ~22s  (starts at 1:19)
+------------------------------------------------------------------
+Next, we prove it. We ask the agent the same questions on the rebuilt memory. The bank account answer is now correct, and the address answer hasn't changed. Only after a reviewer signs with Ed25519 does the switch happen, retiring the old memory and activating the clean one in one step.
+
+------------------------------------------------------------------
+SLIDE 6  |  The rules live in the database  |  ~25s  (starts at 1:41)
+------------------------------------------------------------------
+Under the hood it's React, FastAPI and PostgreSQL. What matters is where the rules live. The database itself blocks any edit to the evidence trail, keeps workspaces apart with row-level security, and gives each agent its own restricted login. Our last full backend run passed 308 tests, and all ten frontend tests pass today.
+
+------------------------------------------------------------------
+SLIDE 7  |  Built with IBM Bob  |  ~18s  (starts at 2:06)
+------------------------------------------------------------------
+IBM Bob was our main development tool. We wrote a detailed implementation contract first, then built it with Bob one phase at a time over two weeks, from the data model to the security layer, with tests at every step. The ProcurePilot agent is built to run on IBM Granite.
+
+------------------------------------------------------------------
+SLIDE 8  |  Ready today, and what comes next  |  ~22s  (starts at 2:24)
+------------------------------------------------------------------
+It's a prototype, and we're honest about that. What's left is running the approval and switch on locked-down, production-style database logins, plus a full live test. But the core works today, and any team running agents with memory needs a way to trace, prove and reverse a bad fact. Thanks for watching.
+
+Planned total: about 2:46
