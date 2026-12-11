@@ -1,57 +1,198 @@
-MEMORYSHIELD AI - RECORDING SCRIPT (planned about 2:41, hard limit 3:00)
-======================================================================
-How this video works: slides 1-4 in PowerPoint, then switch to the BROWSER for the
-live guided demo (slide 5), then back to PowerPoint for slides 6-7.
-Because you switch windows, record the WHOLE SCREEN (see Read-Before-Recording.md).
-Say the numbers slowly: nine-nine-nine-nine-nine-nine, six-five-four-three-two-one.
+MEMORYSHIELD AI - COMPLETE RECORDING SCRIPT
+Planned length: about 2 minutes 50 seconds (limit is 3:00)
+==========================================================================
 
-----------------------------------------------------------------------
-SLIDE 1  |  MemoryShield AI  |  ~12s  (starts at 0:00)
-----------------------------------------------------------------------
-Hi, we're Naina and Atharva, and this is MemoryShield AI. When an agent's memory gets poisoned, most tools only say something looks wrong. We find the source and put it right, safely.
+HOW TO USE THIS SCRIPT
+- Lines in quotes are what you SAY. Everything else is what you DO.
+- You don't need to read word for word. Keep the meaning, use your own rhythm.
+- Pause for a breath at every full stop. Smile on the first line.
+- Say the numbers slowly: "nine-nine-nine-nine-nine-nine" and "six-five-four-three-two-one".
 
-----------------------------------------------------------------------
-SLIDE 2  |  One poisoned record, one wrong payment  |  ~20s  (starts at 0:12)
-----------------------------------------------------------------------
-Picture a procurement agent with a supplier's bank account on file. One fake record says 999999, and the agent recommends paying the wrong account. The model did nothing wrong; its memory did. OWASP lists this as a top agent risk, and payment fraud like it cost businesses 2.77 billion dollars in 2024.
+BEFORE YOU PRESS RECORD
+1. Double-click Start-Demo.bat. In the browser, open Guided demo (scene 1 showing). Press F11.
+2. Open MemoryShield_AI_Hackathon_v2.pptx and start the slide show (F5).
+3. Start screen recording with your microphone on (Win + Shift + R, choose the whole screen).
+4. Wait two seconds, then start speaking.
 
-----------------------------------------------------------------------
-SLIDE 3  |  Recovery, not just detection  |  ~16s  (starts at 0:32)
-----------------------------------------------------------------------
-Detection is only step one. We trace the poison, rebuild memory from verified evidence, replay the agent to prove the fix, and switch only after a signed approval. It works because every link, from source to decision, is stored.
+THE 9 SECTIONS AT A GLANCE
+  1. Opening .................. Slide 1   ~0:10   PowerPoint
+  2. The problem .............. Slide 2   ~0:19   PowerPoint
+  3. Our solution ............. Slide 3   ~0:16   PowerPoint
+  4. How it works ............. Slide 4   ~0:19   PowerPoint
+  5. Built with IBM Bob ....... Slide 5   ~0:15   PowerPoint
+  6. How Bob helped ........... Slide 6   ~0:10   PowerPoint
+  7. Switch to the demo ....... Slide 7   ~0:05   PowerPoint -> browser
+  8. Live demo, 9 scenes ...... Browser   ~0:57   Browser
+  9. Back to slides, close .... Slide 8   ~0:18   browser -> PowerPoint
 
-----------------------------------------------------------------------
-SLIDE 4  |  System architecture  |  ~22s  (starts at 0:48)
-----------------------------------------------------------------------
-Documents come in, and IBM Granite proposes values that stay unverified until a reviewer confirms them. The agent reads through a gateway with its own restricted database login, and every read is logged. The recovery pipeline then investigates, rebuilds, replays, signs and switches, and PostgreSQL itself enforces the rules.
+==========================================================================
+SECTION 1 - OPENING                                   Slide 1  |  ~10 sec
+==========================================================================
+ON SCREEN: Title slide, 999999 crossed out, 654321 verified.
 
-----------------------------------------------------------------------
-SLIDE 5  |  Demo: the guided walkthrough  |  ~60s  (starts at 1:10)
-----------------------------------------------------------------------
->>> SWITCH TO THE BROWSER (Alt+Tab). Guided demo, scene 1 is already open.
->>> Click 'Next scene' each time you start a new sentence below. ~6 seconds per scene.
+SAY:
+"Hi, I'm Naina. With my teammate Atharva Karle, I built MemoryShield AI.
+When an AI agent's memory gets poisoned, we find where it came from,
+and we put it right, safely."
 
-Now the demo. This is a real run of our backend, shown step by step on a safe synthetic supplier case.
-[Scene 1] Scene one, the trusted baseline from a verified source.
-[Scene 2] Two, a poisoned file adds 999999, and the agent uses it.
-[Scene 3] Three, the trace links that file to the claim, the retrieval and the decision.
-[Scene 4] Four, the investigation timeline, every step logged.
-[Scene 5] Five, the rebuild drops 999999 and uses 654321, confirmed by an independent verified source.
-[Scene 6] Six, the replay: both answers pass.
-[Scene 7] Seven, a reviewer's Ed25519 signature and an independent verification pass.
-[Scene 8] Eight, the atomic switch.
-[Scene 9] And nine, trust restored: the agent now answers 654321.
+DO: Press the right arrow.
 
->>> SWITCH BACK TO POWERPOINT (Alt+Tab) and go to slide 6.
+==========================================================================
+SECTION 2 - THE PROBLEM, AND WHY IT MATTERS           Slide 2  |  ~19 sec
+==========================================================================
+WHAT JUDGES SHOULD GET: this is a real, costly risk, not a made-up one.
 
-----------------------------------------------------------------------
-SLIDE 6  |  Built with IBM Bob  |  ~13s  (starts at 2:10)
-----------------------------------------------------------------------
-IBM Bob was our main development tool. We wrote an implementation contract first, then built it with Bob phase by phase over two weeks, with tests at every step.
+SAY:
+"Picture a procurement agent with a supplier's bank account on file.
+One fake record changes it to 999999, and the agent recommends paying
+the wrong account. The model did nothing wrong; its memory did.
+OWASP lists this as a top risk for AI agents, and payment fraud like
+this cost businesses 2.77 billion dollars in 2024."
 
-----------------------------------------------------------------------
-SLIDE 7  |  Ready today, and what comes next  |  ~18s  (starts at 2:23)
-----------------------------------------------------------------------
-The full flow works today. Next, we harden it for production, with locked-down database logins and a live end-to-end test. As agents take on more real work, teams need to trace, prove and reverse a bad fact. That is MemoryShield. Thanks for watching.
+DO: Press the right arrow.
 
-Planned total: about 2:41
+==========================================================================
+SECTION 3 - OUR SOLUTION                              Slide 3  |  ~16 sec
+==========================================================================
+WHAT JUDGES SHOULD GET: we don't just detect, we recover and prove it.
+
+SAY:
+"Most tools stop at detection. MemoryShield goes further. It traces the
+poison, rebuilds memory from verified evidence, replays the agent to
+prove the fix, and switches only after a signed approval. That works
+because we store every link, from the source document to the final
+decision."
+
+DO: Press the right arrow.
+
+==========================================================================
+SECTION 4 - HOW IT WORKS (ARCHITECTURE)               Slide 4  |  ~19 sec
+==========================================================================
+WHAT JUDGES SHOULD GET: it's a real, well-designed system.
+TIP: point at the top row (write and read path) first, then the bottom
+row (recovery pipeline).
+
+SAY:
+"Here's how it fits together. IBM Granite reads documents and proposes
+values, but they stay unverified until a reviewer confirms them. The
+agent reads memory through a gateway with its own restricted login, and
+every read is logged. If something goes wrong, the recovery pipeline
+takes over, and PostgreSQL itself enforces the rules."
+
+DO: Press the right arrow.
+
+==========================================================================
+SECTION 5 - BUILT WITH IBM BOB                        Slide 5  |  ~15 sec
+==========================================================================
+WHAT JUDGES SHOULD GET: IBM Bob was our main development tool (this is
+a hackathon rule).
+TIP: as you say "inside our repository", glance at the big screenshot;
+as you say "49 of our 50", glance at the small one.
+
+SAY:
+"We built all of this with IBM Bob as our main development tool. On day
+one, we gave Bob our full project briefing and engineering contract,
+and Bob worked right inside our repository from there. We used 49 of
+our 50 trial Bobcoins along the way."
+
+DO: Press the right arrow.
+
+==========================================================================
+SECTION 6 - HOW IBM BOB HELPED, PHASE BY PHASE        Slide 6  |  ~10 sec
+==========================================================================
+SAY:
+"Bob helped us build it one phase at a time over two weeks: foundations,
+provenance, investigation, rebuild, approvals and security, with tests
+at every step."
+
+DO: Press the right arrow.
+
+==========================================================================
+SECTION 7 - TRANSITION TO THE LIVE DEMO               Slide 7  |  ~5 sec
+==========================================================================
+ON SCREEN: The 9-step demo grid.
+
+SAY (still on the slide):
+"Now let me show you the real thing. I'll switch to our console."
+
+DO: Press Alt + Tab to the browser. Guided demo, scene 1, is showing.
+
+==========================================================================
+SECTION 8 - LIVE DEMO IN THE BROWSER, 9 SCENES        Browser  |  ~57 sec
+==========================================================================
+RHYTHM: Say the line, THEN click "Next scene". About 6 seconds a scene.
+Don't rush. If a click is slow, just pause; nobody minds a short silence.
+
+OPENING LINE (scene 1 is already on screen):
+"This is a real backend run, on a safe synthetic supplier case."
+
+[Scene 1 - Trusted baseline]
+  POINT AT: the bank account 123456 and the address, both verified.
+  SAY: "Scene one: trusted supplier facts from a verified source."
+  DO: click Next scene.
+
+[Scene 2 - Contaminated memory]
+  POINT AT: the red 999999 in the recorded decision.
+  SAY: "Two: a poisoned file slips in 999999, and the agent's decision
+        used it."
+  DO: click Next scene.
+
+[Scene 3 - Exposure trace]
+  POINT AT: the graph, left to right.
+  SAY: "Three: we trace it, from the file to the claim, the retrieval and
+        the decision."
+  DO: click Next scene.
+
+[Scene 4 - Investigation]
+  POINT AT: the timeline of steps.
+  SAY: "Four: every investigation step is logged."
+  DO: click Next scene.
+
+[Scene 5 - Selective reconstruction]
+  POINT AT: 999999 on the left, 654321 on the right, then the address line.
+  SAY: "Five: the rebuild drops 999999 and uses 654321 from an independent
+        verified source, and the address stays untouched."
+  DO: click Next scene.
+
+[Scene 6 - Behavioral replay]
+  POINT AT: the two questions and their "passed" results.
+  SAY: "Six: we replay the agent's questions, and both pass."
+  DO: click Next scene.
+
+[Scene 7 - Signed authorization]
+  POINT AT: the signed approval at the top.
+  SAY: "Seven: a reviewer approves with an Ed25519 signature."
+        (say it as "E-D twenty-five-five-one-nine")
+  DO: click Next scene.
+
+[Scene 8 - Atomic recovery]
+  POINT AT: old memory retired, new memory active.
+  SAY: "Eight: the old memory is retired, and the clean one goes live in
+        one step."
+  DO: click Next scene.
+
+[Scene 9 - Restored trust]
+  POINT AT: the green "Memory restored" bar and the answer 654321.
+  SAY: "And nine: ask the agent again, and it answers 654321."
+
+==========================================================================
+SECTION 9 - BACK TO THE SLIDES, AND CLOSE             Slide 8  |  ~18 sec
+==========================================================================
+DO: Press Alt + Tab back to PowerPoint, then the right arrow to slide 8.
+    (Tip: before recording, leave PowerPoint on slide 7 so one arrow
+    press takes you to slide 8.)
+
+SAY:
+"So that's MemoryShield. The full flow works today, and next we'll
+harden it for production, with locked-down database logins and a live
+end-to-end test. As agents take on more real work, teams need to trace,
+prove and reverse a bad fact. That's what we built. Thank you."
+
+DO: Stay on the slide for two seconds, then stop recording.
+
+==========================================================================
+IF SOMETHING GOES WRONG
+- You stumble on a line: pause, and say the sentence again. Trim it later
+  in Clipchamp (free, built into Windows).
+- The browser shows the wrong scene: click Previous, then carry on.
+- You run over 3:00: shorten the scene 4 and scene 6 lines first.
